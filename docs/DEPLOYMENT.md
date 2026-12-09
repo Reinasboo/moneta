@@ -38,4 +38,6 @@ The Supabase service-role key is server-only and must be restricted to the ident
 
 The repository is connected to the `moneta` Vercel project (`https://moneta-sand-mu.vercel.app`) under the `reinasboo` account. The Supabase CLI is linked to the healthy production project `moneta` in `eu-west-1` (ref `pgjqvdaizxxyjnqdmpxs`).
 
-Before the first production release, set the environment variables in Vercel for Preview and Production, confirm the production `NEXT_PUBLIC_APP_URL` is HTTPS, then review and apply the migration history with `supabase db push`. Do not run a production migration from an unreviewed branch.
+Production environment variables are configured in Vercel. All six schema migrations were applied on December 9, 2026, and the production Moneta OIDC issuer is registered in Supabase. A signed non-member token successfully queried the Data API with no workspace visibility. A rollback-only provisioning check verified new identity creation, NGN currency persistence, owner membership and isolation from another identity. The pgTAP CLI runner requires Docker, which is unavailable on this machine.
+
+Review future migrations and apply them with `supabase db push --remote`. Preview environments need their own environment variables and auth origin configuration.

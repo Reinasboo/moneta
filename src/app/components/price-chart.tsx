@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
+import { formatCurrencyAmount } from "@/lib/currency-format";
 
-export default function PriceChart({ prices, name }: { prices: { timestamp: number; value: number }[]; name: string }) {
+export default function PriceChart({ prices, name, currency }: { prices: { timestamp: number; value: number }[]; name: string; currency: string }) {
   const [selected, setSelected] = useState<number | null>(null);
   const id = useId();
   if (prices.length < 2) return <p className="chart-message">Not enough price history for a chart.</p>;
@@ -12,7 +13,7 @@ export default function PriceChart({ prices, name }: { prices: { timestamp: numb
   const y = (value: number) => 154 - (value - min) / range * 132;
   const line = prices.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.value)}`).join(" ");
   const index = selected ?? prices.length - 1;
-  const price = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: values[index] < 1 ? 5 : 2 }).format(values[index]);
+  const price = formatCurrencyAmount(values[index], currency, { maximumFractionDigits: values[index] < 1 ? 5 : 2 });
   const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(prices[index].timestamp));
   return <div className="price-chart">
     <div className="chart-readout"><strong>{price}</strong><span>{selected === null ? "Latest price" : date}</span></div>
@@ -26,6 +27,6 @@ export default function PriceChart({ prices, name }: { prices: { timestamp: numb
       <path d={line} fill="none" stroke="#cfb78b" strokeWidth="2" vectorEffect="non-scaling-stroke" />
       {selected !== null && <><line x1={x(index)} x2={x(index)} y1="0" y2="176" stroke="#8c7651" strokeDasharray="3 4" /><circle cx={x(index)} cy={y(values[index])} r="4" fill="#cfb78b" stroke="#191817" strokeWidth="2" /></>}
     </svg>
-    <div className="chart-date-range"><span>{new Date(prices[0].timestamp).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span><span>7-day price · USD · CoinGecko</span><span>{new Date(prices[prices.length - 1].timestamp).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></div>
+    <div className="chart-date-range"><span>{new Date(prices[0].timestamp).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span><span>7-day price · {currency} · historical FX where applicable</span><span>{new Date(prices[prices.length - 1].timestamp).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></div>
   </div>;
 }

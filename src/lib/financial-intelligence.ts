@@ -60,6 +60,40 @@ function parseDecimal(value: string): DecimalValue | null {
   return { coefficient, scale: fraction.length };
 }
 
+function normalizeDecimalInput(value: string): string | null {
+  const trimmed = value.trim();
+  if (/^-?\d+(?:\.\d+)?$/.test(trimmed)) return trimmed;
+
+  const match = /^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/.exec(trimmed);
+  if (!match) return null;
+  const exponent = Number(match[4]);
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 200) return null;
+
+  const digits = `${match[2]}${match[3] ?? ""}`;
+  const decimalPosition = match[2].length + exponent;
+  if (decimalPosition <= 0) {
+    return `${match[1]}0.${"0".repeat(-decimalPosition)}${digits}`;
+  }
+  if (decimalPosition >= digits.length) {
+    return `${match[1]}${digits}${"0".repeat(decimalPosition - digits.length)}`;
+  }
+  return `${match[1]}${digits.slice(0, decimalPosition)}.${digits.slice(decimalPosition)}`;
+}
+
+export function multiplyDecimalStrings(
+  left: string,
+  right: string,
+): string | null {
+  const normalizedLeft = normalizeDecimalInput(left);
+  const normalizedRight = normalizeDecimalInput(right);
+  if (!normalizedLeft || !normalizedRight) return null;
+
+  const leftValue = parseDecimal(normalizedLeft);
+  const rightValue = parseDecimal(normalizedRight);
+  if (!leftValue || !rightValue) return null;
+  return multiplyDecimals(leftValue, rightValue);
+}
+
 function formatDecimal(value: DecimalValue): string {
   const negative = value.coefficient < BigInt(0);
   const digits = (negative ? -value.coefficient : value.coefficient)

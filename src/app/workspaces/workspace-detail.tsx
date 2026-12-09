@@ -8,6 +8,9 @@ import { useMonetaAuth } from "@/lib/auth/moneta-auth";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { getSupabaseConfiguration } from "@/lib/supabase/config";
 import { isSolanaPublicKey } from "@/lib/solana";
+import { convertCurrencyAmount, formatCurrencyAmount } from "@/lib/currency-format";
+import { assertSupportedCurrency, useFxRate } from "@/lib/fx-client";
+import CurrencyPicker from "../components/currency-picker";
 import type {
   WalletBalanceSnapshot,
   WalletTrade,
@@ -258,6 +261,8 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
   const auth = useMonetaAuth();
   const configuration = getSupabaseConfiguration();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const reportingCurrency = workspace?.base_currency ?? "USD";
+  const fxRate = useFxRate(reportingCurrency);
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [balanceSnapshots, setBalanceSnapshots] = useState<
@@ -293,6 +298,21 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
     refreshingBalanceWalletId !== null ||
     loadingActivityKey !== null ||
     loadingProviderPnlWalletId !== null;
+
+  function formatUsdAmount(value: string | null, nullLabel = "Unpriced") {
+    if (value === null) return nullLabel;
+    if (reportingCurrency === "USD") {
+      return formatCurrencyAmount(value, "USD", { maximumFractionDigits: 2 });
+    }
+    if (fxRate.status === "loading") return `Loading ${reportingCurrency} rate…`;
+    if (fxRate.status === "error") return `${reportingCurrency} conversion unavailable`;
+    const converted = convertCurrencyAmount(value, fxRate.rate);
+    return converted === null
+      ? "Unavailable"
+      : formatCurrencyAmount(converted, reportingCurrency, {
+          maximumFractionDigits: 2,
+        });
+  }
 
   useEffect(() => {
     if (!auth.ready) return;
@@ -742,6 +762,7 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
 
     setSavingWorkspace(true);
     try {
+      await assertSupportedCurrency(baseCurrency);
       const { data, error: updateError } = await createSupabaseBrowserClient(
         auth.getSupabaseAccessToken,
       )
@@ -767,11 +788,9 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
   function openWorkspaceDashboard() {
     try {
       window.localStorage.setItem("moneta.active-workspace", workspaceId);
-      router.push("/");
-      router.refresh();
-    } catch (storageError) {
-      setError(getErrorMessage(storageError));
-    }
+    } catch { /* Workspace access does not depend on browser storage. */ }
+    router.push(`/${workspace?.type ?? "personal"}/overview`);
+    router.refresh();
   }
 
   if (!configuration.configured || !auth.configured) {
@@ -812,6 +831,15 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
             <p className="foundation-intro">
               Amounts shown in {workspace.base_currency}. Open a wallet to check its latest balances.
             </p>
+            {reportingCurrency !== "USD" && (
+              <p className="foundation-note" role={fxRate.status === "error" ? "status" : undefined}>
+                {fxRate.status === "ready"
+                  ? `USD-denominated wallet data is converted using Frankfurter’s ${fxRate.date} reference rate.`
+                  : fxRate.status === "loading"
+                    ? `Loading the ${reportingCurrency} exchange rate.`
+                    : `Local-currency conversion is unavailable: ${fxRate.error}`}
+              </p>
+            )}
             {error && <p className="form-error" role="alert">{error}</p>}
             {notice && <p className="form-notice" role="status">{notice}</p>}
 
@@ -830,13 +858,7 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                   </label>
                   <label>
                     Reporting currency
-                    <input
-                      autoCapitalize="characters"
-                      defaultValue={workspace.base_currency}
-                      maxLength={3}
-                      name="baseCurrency"
-                      required
-                    />
+                    <CurrencyPicker key={workspace.id + workspace.base_currency} defaultValue={workspace.base_currency} />
                   </label>
                   <button
                     className="secondary-button"
@@ -989,7 +1011,7 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                           <strong>
                             {balanceSnapshot.totalValueUsd === null
                               ? "Unpriced"
-                              : `$${balanceSnapshot.totalValueUsd} USD`}
+                              : formatUsdAmount(balanceSnapshot.totalValueUsd)}
                           </strong>
                           <span>
                             {balanceSnapshot.totalHoldings} holdings ·
@@ -1018,7 +1040,7 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                               <span>
                                 {balance.valueUsd === null
                                   ? "Unpriced"
-                                  : `$${balance.valueUsd} USD`}
+                                  : formatUsdAmount(balance.valueUsd)}
                               </span>
                             </div>
                         ))}
@@ -1052,17 +1074,29 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                         </div>
                         <div className="wallet-pnl-values">
                           <span>
-                            <small>From sold assets · USD</small>
+                            <small>
+                              From sold assets · {reportingCurrency}
+                              {reportingCurrency === "USD" ? "" : " (USD at latest FX rate)"}
+                            </small>
                             <strong>
-                              {providerPnlByWallet[wallet.id]
-                                .totalRealizedPnlUsd ?? "Unavailable"}
+                              {formatUsdAmount(
+                                providerPnlByWallet[wallet.id]
+                                  .totalRealizedPnlUsd,
+                                "Unavailable",
+                              )}
                             </strong>
                           </span>
                           <span>
-                            <small>From assets still held · USD</small>
+                            <small>
+                              From assets still held · {reportingCurrency}
+                              {reportingCurrency === "USD" ? "" : " (USD at latest FX rate)"}
+                            </small>
                             <strong>
-                              {providerPnlByWallet[wallet.id]
-                                .totalUnrealizedPnlUsd ?? "Unavailable"}
+                              {formatUsdAmount(
+                                providerPnlByWallet[wallet.id]
+                                  .totalUnrealizedPnlUsd,
+                                "Unavailable",
+                              )}
                             </strong>
                           </span>
                         </div>

@@ -60,7 +60,7 @@ format does not meet Supabase's custom OIDC claim/discovery requirements. Do
 not use the Supabase JWT signing secret to translate tokens. The Moneta bridge
 uses its own P-256 key and publishes only its public key through JWKS.
 
-The issuer and key endpoints are unavailable until the server configuration is
-complete. This workspace has not yet been connected to a Supabase project, so
-the migrations, OIDC provider registration, and RLS behavior still require
-validation in the target environment.
+The production issuer and JWKS endpoints are configured, the six schema migrations
+are applied, and the production issuer is registered in the linked Supabase project.
+Signed user tokens were verified against the production Data API. A rollback-only
+provisioning check verified owner membership and cross-user workspace isolation.

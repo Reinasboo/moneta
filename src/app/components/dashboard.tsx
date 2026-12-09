@@ -18,6 +18,8 @@ import type {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { getSupabaseConfiguration } from "@/lib/supabase/config";
 import { useMonetaAuth } from "@/lib/auth/moneta-auth";
+import { convertCurrencyAmount, formatCurrencyAmount } from "@/lib/currency-format";
+import { useFxRate } from "@/lib/fx-client";
 
 type MarketResponse = {
   data?: MarketCoin[];
@@ -44,6 +46,7 @@ type WorkspaceSummary = {
   id: string;
   name: string;
   type: "personal" | "business";
+  base_currency: string;
 };
 
 function isWorkspaceSummary(value: unknown): value is WorkspaceSummary {
@@ -52,28 +55,25 @@ function isWorkspaceSummary(value: unknown): value is WorkspaceSummary {
   return (
     typeof workspace.id === "string" &&
     typeof workspace.name === "string" &&
-    (workspace.type === "personal" || workspace.type === "business")
+    (workspace.type === "personal" || workspace.type === "business") &&
+    typeof workspace.base_currency === "string"
   );
 }
 
 
-
-function formatPrice(value: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
+function formatPrice(value: number | null, currency: string) {
+  if (value === null) return "—";
+  return formatCurrencyAmount(value, currency, {
     maximumFractionDigits: value < 1 ? 4 : 2,
-  }).format(value);
+  });
 }
 
-function formatMarketValue(value: number | null) {
+function formatMarketValue(value: number | null, currency: string) {
   if (value === null) return "—";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
+  return formatCurrencyAmount(value, currency, {
     notation: "compact",
     maximumFractionDigits: 2,
-  }).format(value);
+  });
 }
 
 function formatPercent(value: number | null) {
@@ -81,12 +81,17 @@ function formatPercent(value: number | null) {
   return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
 }
 
-function formatChartPrice(value: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
+function formatChartPrice(value: number, currency: string) {
+  return formatCurrencyAmount(value, currency, {
     maximumSignificantDigits: 6,
-  }).format(value);
+  });
+}
+
+function convertMarketAmount(value: number | null, rate: string | null) {
+  const converted = convertCurrencyAmount(value, rate);
+  if (converted === null) return null;
+  const numeric = Number(converted);
+  return Number.isFinite(numeric) ? numeric : null;
 }
 
 function getChartPoints(prices: HistoricalMarketChart["prices"]) {
@@ -145,6 +150,13 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
     );
   });
   const mode = currentWorkspace?.type ?? initialMode ?? "personal";
+  const reportingCurrency = currentWorkspace?.base_currency ?? "USD";
+  const fxRate = useFxRate(reportingCurrency);
+  const currentFxRate = fxRate.status === "ready" ? fxRate.rate : null;
+  const formatReportingPrice = (value: number | null) =>
+    formatPrice(convertMarketAmount(value, currentFxRate), reportingCurrency);
+  const formatReportingMarketValue = (value: number | null) =>
+    formatMarketValue(convertMarketAmount(value, currentFxRate), reportingCurrency);
   const navigation = navigationFor(mode);
   const marketPage = ["Markets", "Research", "Market intelligence"].includes(activePage);
   const needsMarketData = marketPage || activePage === "Overview";
@@ -177,7 +189,7 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
 
         const { data, error: workspaceError } = await supabase
           .from("workspaces")
-          .select("id, name, type")
+          .select("id, name, type, base_currency")
           .order("created_at", { ascending: true });
         if (workspaceError) throw workspaceError;
         const records: unknown = data;
@@ -337,12 +349,15 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
     setHistoryLoading(true);
 
     fetch(
-      `/api/history/${encodeURIComponent(selectedCoin.id)}?days=7`,
+      `/api/history/${encodeURIComponent(selectedCoin.id)}?days=7&currency=${encodeURIComponent(reportingCurrency)}`,
       { signal: controller.signal },
     )
       .then(async (response) => {
-        if (!response.ok) throw new Error("Historical market request failed.");
-        return (await response.json()) as HistoricalMarketResponse;
+        const payload = (await response.json()) as HistoricalMarketResponse;
+        if (!response.ok) {
+          throw new Error(payload.error ?? "Historical market request failed.");
+        }
+        return payload;
       })
       .then((response) => {
         if (!response.data || !Array.isArray(response.data.prices)) {
@@ -352,7 +367,11 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
       })
       .catch((error: unknown) => {
         if (!active || (error instanceof Error && error.name === "AbortError")) return;
-        setHistoryError("Historical prices are temporarily unavailable.");
+        setHistoryError(
+          error instanceof Error
+            ? error.message
+            : "Historical prices are temporarily unavailable.",
+        );
       })
       .finally(() => {
         if (active) setHistoryLoading(false);
@@ -362,7 +381,7 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
       active = false;
       controller.abort();
     };
-  }, [activePage, selectedCoin, refreshVersion]);
+  }, [activePage, selectedCoin, refreshVersion, reportingCurrency]);
 
   return (
     <main className="app-shell">
@@ -473,22 +492,32 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
           {marketPage ? (
             <section className="market-explorer" aria-label="Cryptocurrency markets">
               {(activePage === "Research" || activePage === "Market intelligence") && <CapabilityPanel mode={mode} />}
+              {reportingCurrency !== "USD" && fxRate.status === "error" && (
+                <p className="market-context-unavailable" role="status">
+                  Local-currency values are unavailable: {fxRate.error}
+                </p>
+              )}
+              {reportingCurrency !== "USD" && fxRate.status === "loading" && (
+                <p className="market-context-unavailable" role="status">
+                  Loading the {reportingCurrency} exchange rate…
+                </p>
+              )}
               {globalMarket && (
                 <div className="global-market-summary" aria-label="Global market overview">
                   <div>
                     <span>Global market cap</span>
-                    <strong>{formatMarketValue(globalMarket.totalMarketCapUsd)}</strong>
+                    <strong>{formatReportingMarketValue(globalMarket.totalMarketCapUsd)}</strong>
                   </div>
                   <div>
                     <span>24h volume</span>
-                    <strong>{formatMarketValue(globalMarket.totalVolumeUsd)}</strong>
+                    <strong>{formatReportingMarketValue(globalMarket.totalVolumeUsd)}</strong>
                   </div>
                   <div>
                     <span>Bitcoin dominance</span>
                     <strong>{formatPercent(globalMarket.bitcoinDominance)}</strong>
                   </div>
                   <div>
-                    <span>Market cap change · 24h</span>
+                    <span>Market cap change · 24h (USD)</span>
                     <strong className={
                       globalMarket.marketCapChangePercentage24hUsd !== null &&
                       globalMarket.marketCapChangePercentage24hUsd < 0
@@ -555,13 +584,13 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
                   <div className="selected-asset-heading">
                     <div>
                       <strong>{selectedCoin.name} <span>{selectedCoin.symbol}</span></strong>
-                      <small>Seven-day market price · USD · CoinGecko</small>
+                      <small>Seven-day market price · {reportingCurrency} · {reportingCurrency === "USD" ? "CoinGecko" : "CoinGecko + Frankfurter"}</small>
                     </div>
                     {historyLoading && <span>Loading…</span>}
                     {historyError && <span className="history-error" role="status">{historyError}</span>}
                     {selectedHistory && selectedHistory.prices.length > 0 && (
                       <div className="selected-asset-price">
-                        <strong>{formatChartPrice(selectedHistory.prices[selectedHistory.prices.length - 1].value)}</strong>
+                        <strong>{formatChartPrice(selectedHistory.prices[selectedHistory.prices.length - 1].value, reportingCurrency)}</strong>
                         {selectedHistory.prices.length > 1 && (
                           <span className={
                             selectedHistory.prices[selectedHistory.prices.length - 1].value >= selectedHistory.prices[0].value
@@ -599,7 +628,7 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
               <div className="market-explorer-heading">
                 <div>
                   <h2>Cryptoasset market</h2>
-                  <p>Ranked by market capitalisation · USD</p>
+                  <p>Ranked by market capitalisation · values shown in {reportingCurrency}</p>
                 </div>
                 <label className="market-search">
                   <Icon name="search" size={16} />
@@ -635,12 +664,12 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
                             <span><strong>{coin.name}</strong><small>{coin.symbol}</small></span>
                           </span>
                         </td>
-                        <td>{formatPrice(coin.priceUsd)}</td>
+                        <td>{formatReportingPrice(coin.priceUsd)}</td>
                         <td className={coin.change24h === null ? "" : coin.change24h >= 0 ? "positive" : "negative"}>
-                          {coin.change24h === null ? "—" : `${coin.change24h >= 0 ? "+" : ""}${coin.change24h.toFixed(2)}%`}
+                          {coin.change24h === null ? "—" : `${coin.change24h >= 0 ? "+" : ""}${coin.change24h.toFixed(2)}% USD`}
                         </td>
-                        <td>{formatMarketValue(coin.marketCapUsd)}</td>
-                        <td>{formatMarketValue(coin.volume24hUsd)}</td>
+                        <td>{formatReportingMarketValue(coin.marketCapUsd)}</td>
+                        <td>{formatReportingMarketValue(coin.volume24hUsd)}</td>
                       </tr>
                     ))}
                     {filteredMarkets?.length === 0 && (
@@ -657,18 +686,31 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
                 </table>
               </div>
               <div className="market-explorer-foot">
-                <span>Prices, market values, and trading volume from CoinGecko.</span>
+                <span>
+                  {reportingCurrency === "USD"
+                    ? "Market data from CoinGecko, denominated in USD."
+                    : fxRate.status === "ready"
+                      ? `CoinGecko USD market data converted at Frankfurter’s ${fxRate.date} rate.`
+                      : "Local-currency conversion is unavailable until an exchange rate is available."}
+                </span>
                 <span>{marketUpdatedAt ? `Updated ${new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" }).format(new Date(marketUpdatedAt))}` : "Waiting for data"}</span>
               </div>
             </section>
           ) : activePage === "Overview" ? (
           <>
+          {reportingCurrency !== "USD" && fxRate.status !== "ready" && (
+            <p className="market-context-unavailable" role="status">
+              {fxRate.status === "loading"
+                ? `Loading the ${reportingCurrency} exchange rate…`
+                : `Local-currency values are unavailable: ${fxRate.error}`}
+            </p>
+          )}
           <div className="overview-tabs"><span className="overview-tab active">Overview</span><button type="button" onClick={() => navigate("Markets")}>Market watch <Icon name="external" size={14} /></button><span className="overview-tab-note"><Icon name="shield" size={14} /> Read-only. Always.</span></div>
-          <section className="market-snapshot" aria-label="Market snapshot">{markets ? markets.slice(0, 3).map(coin => <button type="button" key={coin.id} onClick={() => { setSelectedCoin({ id: coin.id, name: coin.name, symbol: coin.symbol, thumb: coin.image, marketCapRank: coin.marketCapRank }); navigate("Markets", coin.id); }}><span className="snapshot-asset"><img src={coin.image} alt="" width={30} height={30} /><span><strong>{coin.name}</strong><small>{coin.symbol} / USD</small></span></span><span className="snapshot-price">{formatPrice(coin.priceUsd)}<small className={coin.change24h !== null && coin.change24h < 0 ? "negative" : "positive"}>{formatPercent(coin.change24h)} <span>24h</span></small></span><Icon name="external" size={14} /></button>) : <div className="snapshot-status"><span className={marketUnavailable ? "status-dot status-error" : "loading-dot"} />{marketUnavailable ? "Market connection unavailable. Your workspace is still accessible." : "Connecting to market data…"}</div>}</section>
+          <section className="market-snapshot" aria-label="Market snapshot">{markets ? markets.slice(0, 3).map(coin => <button type="button" key={coin.id} onClick={() => { setSelectedCoin({ id: coin.id, name: coin.name, symbol: coin.symbol, thumb: coin.image, marketCapRank: coin.marketCapRank }); navigate("Markets", coin.id); }}><span className="snapshot-asset"><img src={coin.image} alt="" width={30} height={30} /><span><strong>{coin.name}</strong><small>{coin.symbol} / {reportingCurrency}</small></span></span><span className="snapshot-price">{formatReportingPrice(coin.priceUsd)}<small className={coin.change24h !== null && coin.change24h < 0 ? "negative" : "positive"}>{formatPercent(coin.change24h)} <span>24h · USD</span></small></span><Icon name="external" size={14} /></button>) : <div className="snapshot-status"><span className={marketUnavailable ? "status-dot status-error" : "loading-dot"} />{marketUnavailable ? "Market connection unavailable. Your workspace is still accessible." : "Connecting to market data…"}</div>}</section>
           <div className="summary-grid">
             <section className={`net-worth-card${privacyMode ? " values-hidden" : ""}`} aria-label="Portfolio overview">
               <div className="card-heading"><span className="label-uppercase">WALLET BALANCES</span><button className="privacy-button" type="button" aria-pressed={privacyMode} onClick={() => setPrivacyMode(!privacyMode)}>{privacyMode ? "Show values" : "Hide values"}<Icon name="shield" size={14} /></button></div>
-              <div className="value-placeholder"><span className="value-dash">{privacyMode ? "••••••" : "—"}</span><span className="value-currency">USD</span></div>
+              <div className="value-placeholder"><span className="value-dash">{privacyMode ? "••••••" : "—"}</span><span className="value-currency">{reportingCurrency}</span></div>
               <div className="value-caption">{privacyMode ? "Your values are hidden on this screen." : trackedWalletCount ? "Open a wallet to load its current balances." : "Add a wallet to see your balances."}</div>
               <div className="portfolio-start"><div className="portfolio-illustration" aria-hidden="true"><div className="wallet-illustration"><Icon name="wallet" size={42} /></div><span className="illustration-plus">+</span><span className="illustration-line" /></div><div><h2>Add your first wallet</h2><p>Paste a public wallet address. We’ll help you see what you own and where your money goes.</p><Link className="portfolio-link" href="/workspaces">{trackedWalletCount ? "Open your wallets" : "Add a wallet"} <Icon name="arrow" size={16} /></Link></div></div>
               <div className="portfolio-foot"><span><span className="status-dot" /> Your funds stay in your wallet</span><span>No seed phrase needed.</span></div>
@@ -690,7 +732,7 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
                 <span className="chart-range-badge">7D</span>
               </div>
               {markets && <div className="chart-asset-tabs">{markets.slice(0, 3).map(coin => <button type="button" key={coin.id} aria-pressed={selectedCoin?.id === coin.id} onClick={() => setSelectedCoin({ id: coin.id, name: coin.name, symbol: coin.symbol, thumb: coin.image, marketCapRank: coin.marketCapRank })}>{coin.symbol}</button>)}</div>}
-              {selectedHistory && selectedCoin ? <PriceChart prices={selectedHistory.prices} name={selectedCoin.name} /> : <div className="empty-activity"><span className="empty-orbit"><Icon name="chart" size={22} /></span><strong>{historyLoading || !marketUnavailable && !historyError ? "Loading prices" : "Prices couldn’t load"}</strong><p>{historyError || (marketUnavailable ? "Live prices are temporarily unavailable. Try connecting again." : "Loading seven-day market prices…")}</p>{(historyError || marketUnavailable) && <button type="button" onClick={() => setRefreshVersion(v => v + 1)}>Retry connection <Icon name="arrow" size={14} /></button>}</div>}
+              {selectedHistory && selectedCoin ? <PriceChart prices={selectedHistory.prices} name={selectedCoin.name} currency={reportingCurrency} /> : <div className="empty-activity"><span className="empty-orbit"><Icon name="chart" size={22} /></span><strong>{historyLoading || !marketUnavailable && !historyError ? "Loading prices" : "Prices couldn’t load"}</strong><p>{historyError || (marketUnavailable ? "Live prices are temporarily unavailable. Try connecting again." : "Loading seven-day market prices…")}</p>{(historyError || marketUnavailable) && <button type="button" onClick={() => setRefreshVersion(v => v + 1)}>Retry connection <Icon name="arrow" size={14} /></button>}</div>}
             </section>
 
             <section className="market-card">
@@ -704,7 +746,7 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
                     <span className="coin-rank">{String(index + 1).padStart(2, "0")}</span>
                     <img className="coin-image" src={coin.image} alt="" width={28} height={28} />
                     <span className="coin-copy"><strong>{coin.name}</strong><small>{coin.symbol}</small></span>
-                    <span className="coin-price">{formatPrice(coin.priceUsd)}</span>
+                    <span className="coin-price">{formatReportingPrice(coin.priceUsd)}</span>
                     <span className={`coin-change${coin.change24h === null ? "" : coin.change24h >= 0 ? " positive" : " negative"}`}>
                       {coin.change24h === null ? "—" : `${coin.change24h >= 0 ? "+" : ""}${coin.change24h.toFixed(2)}%`}
                     </span>
@@ -724,7 +766,7 @@ export default function Dashboard({ initialPage = "Overview", initialMode, initi
             <WorkspacePage page={activePage} mode={mode} wallets={wallets} workspace={currentWorkspace} loading={workspaceAccess === "checking"} signedOut={workspaceAccess === "signed-out"} error={workspaceError} />
           )}
 
-          <footer className="page-footer"><span>MONETA</span><span>Market prices from CoinGecko. Values shown in USD.</span></footer>
+          <footer className="page-footer"><span>MONETA</span><span>Market prices from CoinGecko · reporting values in {reportingCurrency} where available.</span></footer>
         </div>
       </section>
     </main>

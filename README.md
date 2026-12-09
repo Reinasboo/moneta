@@ -7,7 +7,7 @@ The product is designed around one simple promise: answer financial questions wi
 ## What is included
 
 - **Overview dashboard** — portfolio value, market movement, recent activity and a concise “what changed” view.
-- **Workspaces** — separate personal and business contexts with explicit membership and row-level isolation.
+- **Workspaces** — separate personal and business contexts with explicit membership, row-level isolation and a configurable reporting currency.
 - **Wallet registry** — register public Solana addresses, label them and keep the source of every balance visible.
 - **Market intelligence** — CoinGecko-backed asset search, prices, market data, watchlists and cache-aware requests.
 - **Financial engine** — holdings, performance, cash-flow style summaries, exposure and portfolio snapshots.
@@ -16,6 +16,10 @@ The product is designed around one simple promise: answer financial questions wi
 - **Monitoring** — cron-ready market checks and deduplicated alert events.
 - **Brand system** — abstract Moneta mark, favicon, app icons and reusable brand assets in `public/brand`.
 - **Security foundation** — Privy identity, Moneta-signed short-lived bridge tokens, Supabase RLS and server-only provider credentials.
+
+## Reporting currencies
+
+Each workspace's reporting currency controls how CoinGecko USD market values and USD-denominated wallet balances are displayed. Moneta converts current values with Frankfurter's latest reference rate and historical market-chart points with dated rates. The source amounts remain USD; a missing exchange rate is shown as unavailable rather than relabelled. Frankfurter rates are daily reference rates, not executable market quotes, and local-currency market history is limited to 366 days. CoinGecko percentage changes remain USD-denominated and are labelled accordingly.
 
 ## Product shape
 

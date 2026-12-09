@@ -166,7 +166,7 @@ function PrivyAuthBridge({
   const value = useMemo<MonetaAuthContextValue>(
     () => ({
       configured: true,
-      ready,
+      ready: ready && (!authenticated || user !== null),
       authenticated,
       user,
       login: async () => {

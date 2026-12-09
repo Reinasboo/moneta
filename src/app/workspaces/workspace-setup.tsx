@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { useMonetaAuth } from "@/lib/auth/moneta-auth";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { getSupabaseConfiguration } from "@/lib/supabase/config";
+import { assertSupportedCurrency } from "@/lib/fx-client";
+import CurrencyPicker from "../components/currency-picker";
 
 type Workspace = {
   id: string;
@@ -37,6 +39,8 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [loading, setLoading] = useState(configuration.configured);
   const [submitting, setSubmitting] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState<string | null>(
     configuration.configured ? null : configuration.error,
   );
@@ -54,6 +58,9 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
       return;
     }
     let active = true;
+    setLoading(true);
+    setLoadFailed(false);
+    setError(null);
 
     async function loadWorkspaces() {
       try {
@@ -88,7 +95,8 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
           setWorkspaces(records);
         }
       } catch (loadError) {
-        if (active) setError(errorMessage(loadError));
+        console.error("Workspace setup could not be loaded", loadError);
+        if (active) setLoadFailed(true);
       } finally {
         if (active) setLoading(false);
       }
@@ -107,10 +115,12 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
     configuration.configured,
     router,
     onboarding,
+    loadAttempt,
   ]);
 
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     setError(null);
     const formData = new FormData(event.currentTarget);
     const name = String(formData.get("name") ?? "").trim();
@@ -132,6 +142,7 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
 
     setSubmitting(true);
     try {
+      await assertSupportedCurrency(baseCurrency);
       const userId = await auth.getSupabaseUserId();
       if (!userId) {
         router.replace("/auth");
@@ -204,6 +215,8 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
         {error && <p className="form-error" role="alert">{error}</p>}
         {loading ? (
           <p className="foundation-intro">Loading workspaces…</p>
+        ) : loadFailed ? (
+          <div role="status"><p className="foundation-intro">We couldn’t finish loading your account. Please try again.</p><button className="secondary-button" type="button" onClick={() => setLoadAttempt(value => value + 1)}>Try again</button></div>
         ) : (
           <>
             <p className="foundation-intro">{onboarding ? "Tell us how you’ll use Moneta. We’ll create a private workspace for your wallets, insights and conversations." : "Keep your own wallets separate from the wallets you manage for work."}</p>
@@ -218,7 +231,7 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
                   <span className="workspace-card-arrow">→</span>
                 </Link>
               ))}
-              {workspaces.length === 0 && (
+              {!onboarding && workspaces.length === 0 && (
                 <p className="foundation-message">No workspaces yet. Create a Personal or Business workspace to get started.</p>
               )}
             </div>
@@ -251,7 +264,7 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
               )}
               <label>
                 Reporting currency
-                <input defaultValue="USD" maxLength={3} name="baseCurrency" required />
+                <CurrencyPicker />
               </label>
               <button className="primary-button foundation-submit" disabled={submitting} type="submit">
                 {submitting ? "Creating…" : "Create workspace"}
