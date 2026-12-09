@@ -12,10 +12,12 @@ async function jsonResponse(response: Response) {
 }
 
 async function openAi(model: AiModel, messages: AiMessage[]): Promise<AiCompletion> {
-  const key = process.env.OPENAI_API_KEY?.trim();
-  if (!key) throw new Error("OpenAI is not configured.");
-  const base = (process.env.MONETA_OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/$/, "");
-  const body = await jsonResponse(await fetch(`${base}/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify({ model: model.id, messages, temperature: 0.1 }) }));
+  const isOpenRouter = model.provider === "openrouter";
+  const key = (isOpenRouter ? process.env.OPENROUTER_API_KEY : process.env.OPENAI_API_KEY)?.trim();
+  if (!key) throw new Error(`${isOpenRouter ? "OpenRouter" : "OpenAI"} is not configured.`);
+  const base = isOpenRouter ? "https://openrouter.ai/api/v1" : (process.env.MONETA_OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/$/, "");
+  const providerModel = isOpenRouter ? model.id.slice("openrouter:".length) : model.id;
+  const body = await jsonResponse(await fetch(`${base}/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, ...(isOpenRouter ? { "X-OpenRouter-Title": "Moneta" } : {}) }, body: JSON.stringify({ model: providerModel, messages, temperature: 0.1 }) }));
   const choices = Array.isArray(body.choices) ? body.choices : [];
   const first = choices[0] as Record<string, unknown> | undefined;
   const message = first?.message as Record<string, unknown> | undefined;

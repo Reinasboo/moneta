@@ -1,4 +1,4 @@
-export type AiProvider = "openai" | "anthropic" | "google" | "openai-compatible";
+export type AiProvider = "openai" | "anthropic" | "google" | "openai-compatible" | "openrouter";
 
 export type AiModel = {
   id: string;
@@ -19,6 +19,8 @@ function configuredKeys() {
     openai: Boolean(process.env.OPENAI_API_KEY?.trim()),
     anthropic: Boolean(process.env.ANTHROPIC_API_KEY?.trim()),
     google: Boolean(process.env.GOOGLE_AI_API_KEY?.trim()),
+    openrouter: Boolean(process.env.OPENROUTER_API_KEY?.trim()),
+    "openai-compatible": Boolean(process.env.OPENAI_API_KEY?.trim()),
   };
 }
 
@@ -28,10 +30,13 @@ export function availableAiModels(): AiModel[] {
   const models = configured.length
     ? configured.map((id) => {
         const known = builtInModels.find((model) => model.id === id);
+        if (id.startsWith("openrouter:") && id.slice(11).includes("/")) {
+          return { id, provider: "openrouter" as const, label: `OpenRouter · ${id.slice(11)}`, contextWindow: 128000, enabled: true };
+        }
         return known ?? { id, provider: "openai-compatible" as const, label: id, contextWindow: 128000, enabled: true };
       })
     : builtInModels;
-  return models.map((model) => ({ ...model, enabled: model.provider === "openai-compatible" || keys[model.provider] === true }));
+  return models.map((model) => ({ ...model, enabled: keys[model.provider] === true }));
 }
 
 export function resolveAiModel(requested?: string | null): AiModel | null {
