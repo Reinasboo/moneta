@@ -5,6 +5,7 @@ import { availableAiModels, resolveAiModel } from "@/lib/ai/models";
 import { monetaAiPolicyVersion, monetaAiSystemPolicy } from "@/lib/ai/policy";
 import { getGlobalMarketOverview, searchCoins } from "@/lib/coingecko";
 import { getWorkspaceFinance } from "@/lib/workspace-finance";
+import { getWorkspaceIntelligence } from "@/lib/moneta-intelligence";
 import {
   getPlatformCapability,
   normalizeResearch,
@@ -156,9 +157,11 @@ export async function POST(request: Request) {
     walletLedgerAvailable: false,
   };
   let finance: Awaited<ReturnType<typeof getWorkspaceFinance>> | null = null;
+  let intelligence: Awaited<ReturnType<typeof getWorkspaceIntelligence>> | null = null;
   if (workspaceId) {
     try {
       finance = await getWorkspaceFinance(auth.supabase, workspaceId);
+      intelligence = await getWorkspaceIntelligence(auth.supabase, workspaceId);
     } catch {
       /* Missing finance evidence remains explicit. */
     }
@@ -202,6 +205,7 @@ export async function POST(request: Request) {
   }
   const groundedEvidence = {
     ...evidence,
+    intelligence,
     walletLedgerAvailable: Boolean(finance?.snapshots.length),
     finance: finance
       ? {

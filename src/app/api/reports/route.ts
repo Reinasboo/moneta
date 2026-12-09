@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeMonetaRequest } from "@/lib/auth/authorize-request";
 import { getWorkspaceFinance } from "@/lib/workspace-finance";
+import { getWorkspaceIntelligence } from "@/lib/moneta-intelligence";
 import { getLatestFxRate } from "@/lib/fx";
 import { csvRows, financialReportPdf } from "@/lib/report-export";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
@@ -46,13 +47,17 @@ export async function GET(request: Request) {
     );
   const snapshot = report.source_snapshot as Awaited<
     ReturnType<typeof getWorkspaceFinance>
-  > & { fx?: unknown };
+  > & { fx?: unknown; intelligence?: Awaited<ReturnType<typeof getWorkspaceIntelligence>> };
   const rows: unknown[][] = [
     ["Moneta report", report.report_type],
     ["Generated", report.generated_at],
     ["Method", report.methodology_version],
     ["Imported value USD", snapshot.totalValueUsd ?? ""],
     ["Coverage", snapshot.status ?? "unknown"],
+    ["Financial brief", snapshot.intelligence?.briefing.headline ?? ""],
+    ["Previous snapshot value USD", snapshot.intelligence?.briefing.openingValueUsd ?? ""],
+    ["Snapshot change USD", snapshot.intelligence?.briefing.changeValueUsd ?? ""],
+    ...(snapshot.intelligence?.attention ?? []).map((item) => ["Needs attention", item.title, item.detail]),
     [],
     ["Wallet", "Asset", "Quantity", "Price USD", "Value USD", "Observed at"],
     ...(snapshot.holdings ?? []).map((item) => [
@@ -104,6 +109,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Choose a workspace." }, { status: 400 });
   try {
     const snapshot = await getWorkspaceFinance(auth.supabase, workspaceId);
+    const intelligence = await getWorkspaceIntelligence(auth.supabase, workspaceId);
     let fx = null;
     try {
       fx = await getLatestFxRate("USD", snapshot.workspace.base_currency);
@@ -117,7 +123,7 @@ export async function POST(request: Request) {
         report_type: "Financial snapshot",
         status: snapshot.status,
         methodology_version: snapshot.methodology,
-        source_snapshot: { ...snapshot, fx },
+        source_snapshot: { ...snapshot, fx, intelligence },
         generated_by: auth.userId,
       })
       .select("id,report_type,status,generated_at")

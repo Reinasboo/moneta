@@ -1,8 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getWorkspaceFinance } from "./workspace-finance";
 
-type Finance = Awaited<ReturnType<typeof getWorkspaceFinance>>;
-
 const numberValue = (value: unknown) => {
   const parsed = typeof value === "number" ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -27,18 +25,16 @@ export async function getWorkspaceIntelligence(
       .eq("workspace_id", workspaceId)
       .limit(200),
   ]);
+  if (historyResult.error || labelsResult.error) throw new Error("Intelligence records could not be loaded.");
   const history = historyResult.data ?? [];
   const labels = labelsResult.data ?? [];
-  const previousByWallet = new Map<string, (typeof history)[number]>();
-  for (const snapshot of history) {
-    if (!previousByWallet.has(snapshot.wallet_id)) previousByWallet.set(snapshot.wallet_id, snapshot);
-  }
   const currentByWallet = new Map(finance.snapshots.map((item) => [item.walletId, item]));
   let opening = 0;
-  let closing = numberValue(finance.totalValueUsd);
+  let comparable = finance.snapshots.length > 0 && finance.status === "complete";
+  const closing = numberValue(finance.totalValueUsd);
   for (const [walletId, current] of currentByWallet) {
     const prior = history.find((item) => item.wallet_id === walletId && item.observed_at < current.observedAt);
-    if (!prior) continue;
+    if (!prior || prior.coverage?.balancesComplete !== true || (prior.balances as Array<{valueUsd: unknown}>).some((holding) => holding.valueUsd === null)) { comparable = false; continue; }
     for (const holding of (prior.balances ?? []) as Array<{ valueUsd?: number | string | null }>) opening += numberValue(holding.valueUsd);
   }
   const changes = finance.events.reduce<Record<string, number>>((acc, event) => {
@@ -47,7 +43,7 @@ export async function getWorkspaceIntelligence(
     return acc;
   }, {});
   const exposure = finance.holdings.reduce<Record<string, { valueUsd: number; quantity: number; wallets: Set<string> }>>((acc, holding) => {
-    const key = holding.symbol || holding.name || holding.tokenAddress;
+    const key = `${holding.network}:${holding.tokenAddress}`;
     const item = acc[key] ?? { valueUsd: 0, quantity: 0, wallets: new Set<string>() };
     item.valueUsd += numberValue(holding.valueUsd);
     item.quantity += numberValue(holding.balance);
@@ -56,7 +52,7 @@ export async function getWorkspaceIntelligence(
     return acc;
   }, {});
   const total = closing || 1;
-  const concentration = Object.entries(exposure).map(([asset, item]) => ({ asset, valueUsd: item.valueUsd, quantity: item.quantity, walletCount: item.wallets.size, share: item.valueUsd / total })).sort((a, b) => b.valueUsd - a.valueUsd);
+  const concentration = Object.entries(exposure).map(([asset, item]) => ({ asset, label: finance.holdings.find((holding) => `${holding.network}:${holding.tokenAddress}` === asset)?.symbol ?? asset, valueUsd: item.valueUsd, quantity: item.quantity, walletCount: item.wallets.size, share: item.valueUsd / total })).sort((a, b) => b.valueUsd - a.valueUsd);
   const unresolved = finance.events.filter((event) => event.classification === "unclassified").length;
   const stale = finance.staleWallets.length;
   const coverage = finance.status === "complete" ? "complete" : "partial";
@@ -64,13 +60,13 @@ export async function getWorkspaceIntelligence(
     workspace: finance.workspace,
     asOf: finance.asOf,
     briefing: {
-      openingValueUsd: opening || null,
+      openingValueUsd: comparable ? opening : null,
       closingValueUsd: finance.totalValueUsd,
-      changeValueUsd: opening ? closing - opening : null,
+      changeValueUsd: comparable ? closing - opening : null,
       unresolved,
       staleWallets: stale,
       coverage,
-      headline: finance.totalValueUsd === null ? "Import a wallet to build your first financial brief." : unresolved ? `${unresolved} movement${unresolved === 1 ? "" : "s"} need${unresolved === 1 ? "s" : ""} your review.` : "Your tracked financial picture is up to date.",
+      headline: !finance.wallets.length || finance.totalValueUsd === null ? "Import a wallet to build your first financial brief." : unresolved ? `${unresolved} movement${unresolved === 1 ? "" : "s"} need${unresolved === 1 ? "s" : ""} your review.` : stale ? "Refresh your wallets to update your financial picture." : "Your imported records are ready to explore.",
     },
     flow: { byClassification: changes, eventCount: finance.events.length, recent: finance.events.slice(0, 8) },
     exposure: concentration.slice(0, 12),
@@ -84,7 +80,7 @@ export async function getWorkspaceIntelligence(
     researchQueue: concentration.slice(0, 5).map((item) => ({ asset: item.asset, prompts: ["What changed in its market?", "Where is the available liquidity?", "Who is holding or trading it?"] })),
     labels,
     limitations: [
-      ...(opening ? [] : ["Historical comparison begins after Moneta has recorded more than one snapshot."]),
+      ...(comparable ? ["Snapshot changes include both activity and price movements; they are not investment returns."] : ["Historical comparison requires two complete priced snapshots for every tracked wallet."]),
       ...(finance.unpricedHoldings ? [`${finance.unpricedHoldings} holding${finance.unpricedHoldings === 1 ? "" : "s"} have no current price.`] : []),
       ...(coverage === "partial" ? ["Some wallet or activity coverage is incomplete."] : []),
     ],

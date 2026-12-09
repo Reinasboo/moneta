@@ -14,6 +14,7 @@ import Icon from "./glyph";
 import PriceChart from "./price-chart";
 import ResearchWorkbench from "./research-workbench";
 import FinancePanel from "./finance-panel";
+import IntelligencePanel from "./intelligence-panel";
 import { useEffect, useState } from "react";
 import type {
   CoinSearchResult,
@@ -1071,7 +1072,10 @@ export default function Dashboard({
                 )}
               </section>
               {currentWorkspace ? (
-                <FinancePanel workspaceId={currentWorkspace.id} />
+                <>
+                  <IntelligencePanel workspaceId={currentWorkspace.id} mode={mode} />
+                  <FinancePanel workspaceId={currentWorkspace.id} />
+                </>
               ) : (
                 <div className="summary-grid">
                   <section
