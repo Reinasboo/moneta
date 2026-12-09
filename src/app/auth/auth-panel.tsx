@@ -15,7 +15,7 @@ export default function AuthPanel() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (auth.ready && auth.authenticated) router.replace("/workspaces");
+    if (auth.ready && auth.authenticated) router.replace("/onboarding");
   }, [auth.authenticated, auth.ready, router]);
 
   async function signIn() {
@@ -61,7 +61,7 @@ export default function AuthPanel() {
         <div className="eyebrow"><span className="eyebrow-line" /> WELCOME TO MONETA</div>
         <h1>Welcome to Moneta</h1>
         <p className="foundation-intro">
-          Sign in to see your wallets and pick up where you left off.
+          Create an account or sign in. We’ll help you set up your own workspace next.
         </p>
 
         {!auth.configured || !supabaseConfiguration.configured ? (
@@ -86,7 +86,7 @@ export default function AuthPanel() {
               onClick={() => void signIn()}
               type="button"
             >
-              {submitting ? "Opening sign-in…" : "Sign in"}
+              {submitting ? "Opening sign-in…" : "Create account or sign in"}
             </button>
             <p className="foundation-note">
               A secure sign-in window will open.
