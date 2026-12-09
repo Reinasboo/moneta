@@ -47,7 +47,7 @@ export default function IntelligencePanel({ workspaceId, mode }: { workspaceId: 
     setAsking(true); setAnswer("");
     try {
       const token = await auth.getSupabaseAccessToken();
-      const response = await fetch("/api/ai/chat", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ workspaceId, question: "Explain my imported holdings and wallet activity. What needs my attention? Use my current workspace records and give concrete next steps." }) });
+      const response = await fetch("/api/ai/chat", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ workspaceId, question: "Explain my finances in at most three short sentences using everyday language. Say what I hold, mention the most important thing to review, and give one next step. Use only retrieved records. Avoid headings, jargon and raw addresses." }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error);
       setAnswer(payload.answer);
@@ -56,25 +56,33 @@ export default function IntelligencePanel({ workspaceId, mode }: { workspaceId: 
   }
   if (!data) return <section className="intelligence-panel"><p role="status">{error || "Checking your imported wallets..."}</p>{error && <button className="secondary-button" onClick={() => setVersion((v) => v + 1)}>Try again</button>}</section>;
   const selected = data.scenarios.find((item) => item.shock === scenario);
-  return <section className="intelligence-panel" aria-label="Your financial brief">
-    <div className="intelligence-heading"><div><span className="eyebrow">YOUR FINANCIAL BRIEF</span><h2>{mode === "business" ? "Your treasury, explained" : "Your finances, explained"}</h2><p role="status">{data.imports.pending ? `Importing ${data.imports.pending} wallet(s). This view updates automatically.` : data.briefing.headline}</p></div><button className="secondary-button" onClick={() => setVersion((v) => v + 1)}>Refresh brief</button></div>
-    {error && <p role="status">{error}</p>}
-    {data.imports.failed > 0 && <p role="status">An import could not finish. Open your wallets to retry.</p>}
-    <div className="intelligence-grid">
-      <article className="intelligence-card"><span className="card-kicker">IMPORTED HOLDINGS</span><strong>{money(data.briefing.closingValueUsd)}</strong><p>{data.exposure.length} tracked assets across your imported wallets.</p></article>
-      <article className="intelligence-card"><span className="card-kicker">ACTIVITY TO REVIEW</span><strong>{data.briefing.unresolved}</strong><p>{data.flow.eventCount} recorded movements. Give unclassified payments and transfers a category.</p></article>
-      <article className="intelligence-card"><span className="card-kicker">SINCE PREVIOUS IMPORT</span><strong>{data.briefing.changeValueUsd === null ? data.imports.pending ? "Import in progress" : data.imports.latestStatus === "complete" ? "Starting point saved" : "Awaiting import" : money(data.briefing.changeValueUsd)}</strong><p>{data.briefing.openingValueUsd !== null ? "Change in tracked value, including deposits, withdrawals and market prices." : "Your first import establishes a baseline. Explore holdings and review activity once it finishes."}</p></article>
+  const activityHref = `/${mode}/${mode === "business" ? "transactions" : "activity"}`;
+  const portfolioHref = `/${mode}/${mode === "business" ? "treasury" : "portfolio"}`;
+  const pending = data.imports.pending > 0;
+  return <section className="money-summary" aria-label="Your money">
+    <header className="money-summary-heading">
+      <div><p className="money-caption">{mode === "business" ? "Treasury balance" : "Your wallet balance"}</p>
+        <h2>{money(data.briefing.closingValueUsd)}</h2>
+        <p className="money-support">{pending ? "We are updating your wallets. This page refreshes automatically." : data.exposure.length ? `Across ${data.exposure.length} assets in your tracked wallets.` : "Add a wallet to see your balance here."}</p>
+      </div>
+      <button className="secondary-button" disabled={asking || !data.exposure.length} onClick={() => void explain()}>{asking ? "Taking a look..." : "Explain this to me"}</button>
+    </header>
+    {error && <p role="status">{error} <button className="text-button" onClick={() => setVersion((v) => v + 1)}>Try again</button></p>}
+    {data.imports.failed > 0 && <p role="status">We could not update one of your wallets. <Link href={`/workspaces/${workspaceId}`}>Try importing again</Link></p>}
+    {answer && <div className="money-explanation" role="status">{answer}</div>}
+    <div className="money-next">
+      <div><h3>{pending ? "Your wallets are updating" : data.briefing.unresolved ? `${data.briefing.unresolved} payments or transfers need a label` : data.exposure.length ? "Take a closer look at your money" : "Start with a wallet"}</h3>
+      <p>{pending ? "You can keep using Moneta while we finish." : data.briefing.unresolved ? "Tell us which are income, spending or transfers between your wallets." : data.exposure.length ? "See what you own and where it is held." : "Add a public wallet address and we will put the picture together."}</p></div>
+      <Link className="primary-button" href={pending || !data.exposure.length ? `/workspaces/${workspaceId}` : data.briefing.unresolved ? activityHref : portfolioHref}>{pending ? "View wallets" : !data.exposure.length ? "Add a wallet" : data.briefing.unresolved ? "Review activity" : "View holdings"}</Link>
     </div>
-    <div className="intelligence-block" style={{ marginBottom: 14 }}>
-      <div className="block-heading"><h3>Your next steps</h3><span>Based on your imported records</span></div>
-      {data.actions.length ? data.actions.map((action) => <div className="attention-row" key={action.kind}><div style={{ flex: 1 }}><strong>{action.title}</strong><small>{action.detail}</small></div><Link className="secondary-button" href={action.href}>{action.label}</Link></div>) : <p>Add a public wallet address to build your first financial picture. <Link href={`/workspaces/${workspaceId}`}>Add a wallet</Link></p>}
-      {data.exposure.length > 0 && <button className="primary-button" style={{ marginTop: 14 }} disabled={asking} onClick={() => void explain()}>{asking ? "Checking your records..." : "Explain my wallet"}</button>}
-      {answer && <div className="assistant-answer" role="status" style={{ whiteSpace: "pre-wrap", marginTop: 16 }}>{answer}</div>}
-    </div>
-    <div className="intelligence-columns">
-      <div className="intelligence-block"><div className="block-heading"><h3>Where your money sits</h3><span>Priced holdings</span></div>{data.exposure.slice(0, 6).map((item) => <div className="exposure-row" key={item.asset}><div><strong>{item.label}</strong><small>{item.walletCount} wallet(s)</small></div><div className="exposure-value"><span>{money(item.valueUsd)}</span><small>{Math.round(item.share * 100)}%</small></div><div className="exposure-bar"><span style={{ width: `${Math.min(item.share * 100, 100)}%` }} /></div></div>)}</div>
-      <div className="intelligence-block"><div className="block-heading"><h3>Explore a market move</h3><span>Scenario</span></div><label className="scenario-label">If priced holdings fall<select value={scenario} onChange={(event) => setScenario(Number(event.target.value))}>{[10, 20, 30].map((value) => <option value={value} key={value}>{value}%</option>)}</select></label><strong className="scenario-result">{money(selected?.valueUsd ?? null)}</strong><p>{selected?.deltaUsd != null ? `${money(selected.deltaUsd)} compared with your imported holdings.` : "Available once priced holdings are imported."}</p></div>
-    </div>
-    <p className="intelligence-footnote">{data.limitations.join(" ")}</p>
+    {data.exposure.length > 0 && <div className="money-assets"><div className="block-heading"><h3>Your largest holdings</h3><Link href={portfolioHref}>View all</Link></div>
+      {data.exposure.slice(0, 4).map((item) => <div className="money-asset" key={item.asset}><strong>{item.label}</strong><span>{money(item.valueUsd)}</span><small>{Math.round(item.share * 100)}% of priced holdings</small></div>)}
+    </div>}
+    <details className="money-details"><summary>More about this balance</summary>
+      <p>{data.briefing.changeValueUsd === null ? "Your first import gives us a starting balance. Changes appear once we have another complete update." : `Your tracked value changed by ${money(data.briefing.changeValueUsd)} since the previous import. This includes money moving in or out and price changes.`}</p>
+      <p>{data.limitations.join(" ")}</p>
+      <Link href={`/${mode}/reports`}>Save a report</Link>
+    </details>
+    {data.exposure.length > 0 && <details className="money-details"><summary>What if prices fall?</summary><label className="scenario-label">If all priced holdings fall by<select value={scenario} onChange={(event) => setScenario(Number(event.target.value))}>{[10,20,30].map((value) => <option key={value} value={value}>{value}%</option>)}</select></label><p>Their estimated value would be {money(selected?.valueUsd ?? null)}.</p></details>}
   </section>;
 }

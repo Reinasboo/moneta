@@ -13,7 +13,6 @@ import {
 import Icon from "./glyph";
 import PriceChart from "./price-chart";
 import ResearchWorkbench from "./research-workbench";
-import FinancePanel from "./finance-panel";
 import IntelligencePanel from "./intelligence-panel";
 import { useEffect, useState } from "react";
 import type {
@@ -1015,7 +1014,7 @@ export default function Dashboard({
                   <Icon name="shield" size={14} /> Read-only. Always.
                 </span>
               </div>
-              <section className="market-snapshot" aria-label="Market snapshot">
+              {!currentWorkspace && <section className="market-snapshot" aria-label="Market snapshot">
                 {markets ? (
                   markets.slice(0, 3).map((coin) => (
                     <button
@@ -1070,11 +1069,10 @@ export default function Dashboard({
                       : "Connecting to market data…"}
                   </div>
                 )}
-              </section>
+              </section>}
               {currentWorkspace ? (
                 <>
                   <IntelligencePanel workspaceId={currentWorkspace.id} mode={mode} />
-                  <FinancePanel workspaceId={currentWorkspace.id} />
                 </>
               ) : (
                 <div className="summary-grid">
@@ -1191,7 +1189,7 @@ export default function Dashboard({
                 </div>
               )}
 
-              <div className="lower-grid">
+              {!currentWorkspace && <div className="lower-grid">
                 <section className="activity-card">
                   <div className="section-heading">
                     <div>
@@ -1352,7 +1350,7 @@ export default function Dashboard({
                     </span>
                   </div>
                 </section>
-              </div>
+              </div>}
             </>
           ) : (
             <WorkspacePage

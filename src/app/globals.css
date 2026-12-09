@@ -78,6 +78,20 @@ h3 { font-size: 14px; font-weight: 600; }
 .topbar-account, .help-button { display: flex; align-items: center; gap: 8px; color: #c7bda9; font-size: 11px; font-weight: 500; text-decoration: none; background: none; border: 0; padding: 0; }
 .help-button { color: #888174; }
 .page-content { max-width: 1480px; margin: auto; padding: 32px 36px 24px; }
+.money-summary { max-width:960px; margin:0 auto 32px; }
+.money-summary-heading { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:24px 0 32px; }
+.money-caption { color:var(--muted); font-size:14px; margin:0 0 12px; }
+.money-summary-heading h2 { font-size:clamp(32px,4vw,48px); letter-spacing:-1.7px; line-height:1.15; margin:0 0 12px; overflow-wrap:anywhere; }
+.money-support,.money-next p { color:var(--muted); line-height:1.7; font-size:13px; margin:0; }
+.money-next { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:24px; margin-bottom:32px; background:#1b1b18; border:1px solid #39352c; border-radius:10px; }
+.money-next h3 { margin:0 0 8px; font-size:16px; line-height:1.5; }
+.money-next a { flex-shrink:0; }
+.money-assets { margin-bottom:24px; }.money-assets .block-heading a { color:var(--gold); font-size:12px; }
+.money-asset { display:grid; grid-template-columns:1fr auto; gap:6px 20px; padding:18px 0; border-bottom:1px solid var(--line); }
+.money-asset strong { font-size:14px; font-weight:550; }.money-asset span { font-size:14px; }.money-asset small { grid-column:1 / -1; color:var(--faint); font-size:12px; }
+.money-details { padding:18px 0; border-bottom:1px solid var(--line); color:var(--muted); font-size:13px; line-height:1.8; }.money-details summary { cursor:pointer; color:var(--muted); }.money-details p { margin:16px 0; }.money-details a { color:var(--gold); }.money-details .scenario-label { margin-top:16px; }
+.money-explanation { padding:20px 24px; border-left:2px solid var(--gold); margin-bottom:24px; font-size:14px; line-height:1.9; white-space:pre-wrap; }
+@media(max-width:650px) { .money-summary-heading,.money-next { align-items:flex-start; flex-direction:column; }.money-next { padding:20px; }.money-summary-heading { padding-top:12px; } }
 .intelligence-panel { max-width: 1180px; margin: 0 auto; padding: 6px 0 36px; }
 .intelligence-heading { display:flex; justify-content:space-between; align-items:flex-end; gap:20px; margin-bottom:24px; }
 .intelligence-heading h2 { margin:10px 0 7px; font-size:28px; letter-spacing:-.9px; }
