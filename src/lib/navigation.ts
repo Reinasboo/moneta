@@ -1,6 +1,18 @@
 export type WorkspaceMode = "personal" | "business";
 export type NavigationItem = { name: string; slug: string; icon: string };
 
+export function overviewDestination(
+  workspaces: readonly { id: string; type: WorkspaceMode }[],
+  preferredId: string | null,
+) {
+  const workspace =
+    workspaces.find((item) => item.id === preferredId) ?? workspaces[0];
+  return {
+    href: workspace ? `/${workspace.type}/overview` : "/onboarding",
+    workspaceId: workspace?.id ?? null,
+  };
+}
+
 export const personalNavigation: NavigationItem[] = [
   { name: "Overview", slug: "overview", icon: "grid" },
   { name: "My wallets", slug: "wallets", icon: "wallet" },
@@ -34,16 +46,18 @@ export function navigationFor(mode: WorkspaceMode) {
 }
 
 export function pageHref(mode: WorkspaceMode, name: string) {
-  const item = navigationFor(mode).find(item => item.name === name);
+  const item = navigationFor(mode).find((item) => item.name === name);
   return `/${mode}/${item?.slug ?? (name === "Markets" ? "markets" : "overview")}`;
 }
 
 export const pageDescriptions: Record<string, string> = {
   Overview: "Your balances, wallets, and the latest market prices.",
   "My wallets": "Name your wallets and keep them together.",
-  "Wallet directory": "Keep track of your organisation’s wallets and what they’re used for.",
+  "Wallet directory":
+    "Keep track of your organisation’s wallets and what they’re used for.",
   Activity: "Follow the transfers and trades in your wallets.",
-  Transactions: "Review money coming in, going out, and moving between wallets.",
+  Transactions:
+    "Review money coming in, going out, and moving between wallets.",
   Portfolio: "See what you own and how it’s doing.",
   Treasury: "See what your organisation holds and where it’s kept.",
   Markets: "Look up a coin, check its price, and see how it’s changed.",
@@ -58,5 +72,6 @@ export const pageDescriptions: Record<string, string> = {
   Team: "Manage who can access your organisation’s workspace.",
   "Audit log": "See who changed what, and when.",
   Settings: "Manage your account and workspace preferences.",
-  "Organisation settings": "Manage your organisation’s details and preferences.",
+  "Organisation settings":
+    "Manage your organisation’s details and preferences.",
 };

@@ -15,11 +15,15 @@ function isProfile(
 ): value is { id: string; display_name: string } {
   if (typeof value !== "object" || value === null) return false;
   const profile = value as Record<string, unknown>;
-  return typeof profile.id === "string" && typeof profile.display_name === "string";
+  return (
+    typeof profile.id === "string" && typeof profile.display_name === "string"
+  );
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "The request could not be completed.";
+  return error instanceof Error
+    ? error.message
+    : "The request could not be completed.";
 }
 
 export default function AccountPanel() {
@@ -103,9 +107,7 @@ export default function AccountPanel() {
         return;
       }
 
-      const supabase = createSupabaseBrowserClient(
-        auth.getSupabaseAccessToken,
-      );
+      const supabase = createSupabaseBrowserClient(auth.getSupabaseAccessToken);
       const { data, error: updateError } = await supabase
         .from("profiles")
         .update({ display_name: name })
@@ -114,7 +116,9 @@ export default function AccountPanel() {
         .maybeSingle();
       if (updateError) throw updateError;
       if (!isProfile(data)) {
-        throw new Error("Profile was not saved. Confirm that your session is active.");
+        throw new Error(
+          "Profile was not saved. Confirm that your session is active.",
+        );
       }
 
       setProfileId(data.id);
@@ -141,12 +145,17 @@ export default function AccountPanel() {
     return (
       <main className="foundation-screen">
         <section className="foundation-panel">
-          <Link className="foundation-brand" href="/" aria-label="Moneta home"><Logo /></Link>
+          <Link className="foundation-brand" href="/" aria-label="Moneta home">
+            <Logo />
+          </Link>
           <h1>Account settings aren’t ready yet</h1>
           <p className="foundation-intro">
-            We’re still setting up sign-in. You can browse market prices without an account.
+            We’re still setting up sign-in. You can browse market prices without
+            an account.
           </p>
-          <Link className="foundation-back" href="/">Back to market overview</Link>
+          <Link className="foundation-back" href="/overview">
+            Back to overview
+          </Link>
         </section>
       </main>
     );
@@ -157,19 +166,37 @@ export default function AccountPanel() {
       <section className="foundation-panel">
         <header className="foundation-header">
           <div>
-            <Link className="foundation-brand" href="/" aria-label="Moneta home"><Logo /></Link>
-            <div className="eyebrow"><span className="eyebrow-line" /> ACCOUNT SETTINGS</div>
+            <Link
+              className="foundation-brand"
+              href="/"
+              aria-label="Moneta home"
+            >
+              <Logo />
+            </Link>
+            <div className="eyebrow">
+              <span className="eyebrow-line" /> ACCOUNT SETTINGS
+            </div>
             <h1>Your profile.</h1>
           </div>
-          <button className="secondary-button" onClick={signOut} type="button">Sign out</button>
+          <button className="secondary-button" onClick={signOut} type="button">
+            Sign out
+          </button>
         </header>
 
         {loading ? (
           <p className="foundation-intro">Loading profile…</p>
         ) : (
           <>
-            {error && <p className="form-error" role="alert">{error}</p>}
-            {notice && <p className="form-notice" role="status">{notice}</p>}
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p className="form-notice" role="status">
+                {notice}
+              </p>
+            )}
             <form className="foundation-form" onSubmit={saveProfile}>
               <label>
                 Email
@@ -184,7 +211,11 @@ export default function AccountPanel() {
                   value={displayName}
                 />
               </label>
-              <button className="primary-button foundation-submit" disabled={saving} type="submit">
+              <button
+                className="primary-button foundation-submit"
+                disabled={saving}
+                type="submit"
+              >
                 {saving ? "Saving…" : "Save profile"}
               </button>
             </form>
@@ -192,7 +223,9 @@ export default function AccountPanel() {
             <TelegramConnect />
           </>
         )}
-        <Link className="foundation-back" href="/workspaces">Back to workspaces</Link>
+        <Link className="foundation-back" href="/workspaces">
+          Back to workspaces
+        </Link>
       </section>
     </main>
   );

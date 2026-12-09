@@ -1,35 +1,136 @@
 import { NextResponse } from "next/server";
 import { authorizeMonetaRequest } from "@/lib/auth/authorize-request";
-
+import { getWorkspaceFinance } from "@/lib/workspace-finance";
+import { getLatestFxRate } from "@/lib/fx";
+import { csvRows, financialReportPdf } from "@/lib/report-export";
+import { createSupabaseServiceClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
 const idPattern = /^[0-9a-f-]{36}$/i;
-
 export async function GET(request: Request) {
   const auth = await authorizeMonetaRequest(request);
-  if (!auth.authorized) return NextResponse.json({ error: auth.error }, { status: auth.status, headers: noStore });
-  const url = new URL(request.url);
-  const workspaceId = url.searchParams.get("workspaceId");
-  if (!workspaceId || !idPattern.test(workspaceId)) return NextResponse.json({ error: "A valid workspaceId is required." }, { status: 400, headers: noStore });
-  const { data, error } = await auth.supabase.from("report_snapshots").select("id,report_type,period_start,period_end,status,methodology_version,source_snapshot,generated_at").eq("workspace_id", workspaceId).order("generated_at", { ascending: false });
-  if (error) return NextResponse.json({ error: "Reports could not be loaded." }, { status: 503, headers: noStore });
-  if (url.searchParams.get("format") === "csv") {
-    const rows = [["Report","Period start","Period end","Status","Methodology","Generated at"], ...(data ?? []).map((row) => [row.report_type, row.period_start ?? "", row.period_end ?? "", row.status, row.methodology_version, row.generated_at])];
-    const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")).join("\r\n");
-    return new Response(csv, { headers: { ...noStore, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": "attachment; filename=moneta-reports.csv" } });
-  }
-  return NextResponse.json({ data: data ?? [], asOf: new Date().toISOString(), methodology: "Records retain their source snapshot and calculation version." }, { headers: noStore });
+  if (!auth.authorized)
+    return NextResponse.json(
+      { error: auth.error },
+      { status: auth.status, headers: noStore },
+    );
+  const query = new URL(request.url).searchParams;
+  const workspaceId = query.get("workspaceId") ?? "";
+  if (!idPattern.test(workspaceId))
+    return NextResponse.json({ error: "Choose a workspace." }, { status: 400 });
+  let builder = auth.supabase
+    .from("report_snapshots")
+    .select(
+      "id,report_type,period_start,period_end,status,methodology_version,source_snapshot,generated_at",
+    )
+    .eq("workspace_id", workspaceId)
+    .order("generated_at", { ascending: false })
+    .limit(100);
+  if (query.get("reportId")) builder = builder.eq("id", query.get("reportId"));
+  const { data, error } = await builder;
+  if (error)
+    return NextResponse.json(
+      { error: "Reports could not be loaded." },
+      { status: 503 },
+    );
+  const format = query.get("format");
+  if (!format)
+    return NextResponse.json({ data: data ?? [] }, { headers: noStore });
+  if (!["csv", "pdf"].includes(format))
+    return NextResponse.json({ error: "Choose CSV or PDF." }, { status: 400 });
+  const report = data?.[0];
+  if (!report)
+    return NextResponse.json(
+      { error: "Create a report first." },
+      { status: 404 },
+    );
+  const snapshot = report.source_snapshot as Awaited<
+    ReturnType<typeof getWorkspaceFinance>
+  > & { fx?: unknown };
+  const rows: unknown[][] = [
+    ["Moneta report", report.report_type],
+    ["Generated", report.generated_at],
+    ["Method", report.methodology_version],
+    ["Imported value USD", snapshot.totalValueUsd ?? ""],
+    ["Coverage", snapshot.status ?? "unknown"],
+    [],
+    ["Wallet", "Asset", "Quantity", "Price USD", "Value USD", "Observed at"],
+    ...(snapshot.holdings ?? []).map((item) => [
+      item.walletName,
+      item.symbol ?? item.tokenAddress,
+      item.balance,
+      item.priceUsd,
+      item.valueUsd,
+      item.observedAt,
+    ]),
+    [],
+    ["Transaction", "When", "Direction", "Category", "Quantity", "Asset"],
+    ...(snapshot.events ?? []).map((event) => [
+      event.transaction_hash,
+      event.occurred_at,
+      event.direction,
+      event.classification,
+      event.quantity,
+      event.asset_address,
+    ]),
+  ];
+  if (format === "csv")
+    return new Response(csvRows(rows), {
+      headers: {
+        ...noStore,
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename=moneta-${report.id}.csv`,
+      },
+    });
+  const bytes = await financialReportPdf(
+    `${snapshot.workspace?.name ?? "Workspace"} financial snapshot`,
+    rows.map((row) => row.map((value) => String(value ?? "")).join(" | ")),
+  );
+  return new Response(Buffer.from(bytes), {
+    headers: {
+      ...noStore,
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename=moneta-${report.id}.pdf`,
+    },
+  });
 }
-
 export async function POST(request: Request) {
   const auth = await authorizeMonetaRequest(request);
-  if (!auth.authorized) return NextResponse.json({ error: auth.error }, { status: auth.status, headers: noStore });
-  const body = await request.json().catch(() => null) as Record<string, unknown> | null;
-  const workspaceId = typeof body?.workspaceId === "string" ? body.workspaceId : "";
-  const reportType = typeof body?.reportType === "string" ? body.reportType.trim() : "";
-  if (!idPattern.test(workspaceId) || !reportType || reportType.length > 120) return NextResponse.json({ error: "Workspace and report type are required." }, { status: 400, headers: noStore });
-  const sourceSnapshot = body?.sourceSnapshot && typeof body.sourceSnapshot === "object" ? body.sourceSnapshot : {};
-  const { data, error } = await auth.supabase.from("report_snapshots").insert({ workspace_id: workspaceId, report_type: reportType, period_start: typeof body?.periodStart === "string" ? body.periodStart : null, period_end: typeof body?.periodEnd === "string" ? body.periodEnd : null, methodology_version: typeof body?.methodologyVersion === "string" ? body.methodologyVersion : "snapshot-v1", source_snapshot: sourceSnapshot, generated_by: auth.userId }).select("id,report_type,period_start,period_end,status,methodology_version,source_snapshot,generated_at").single();
-  if (error) return NextResponse.json({ error: "Report snapshot could not be saved." }, { status: 503, headers: noStore });
-  return NextResponse.json({ data }, { status: 201, headers: noStore });
+  if (!auth.authorized)
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const body = await request.json().catch(() => null);
+  const workspaceId = body?.workspaceId ?? "";
+  if (!idPattern.test(workspaceId))
+    return NextResponse.json({ error: "Choose a workspace." }, { status: 400 });
+  try {
+    const snapshot = await getWorkspaceFinance(auth.supabase, workspaceId);
+    let fx = null;
+    try {
+      fx = await getLatestFxRate("USD", snapshot.workspace.base_currency);
+    } catch {
+      /* Preserve missing conversion instead of relabeling USD. */
+    }
+    const { data, error } = await createSupabaseServiceClient()
+      .from("report_snapshots")
+      .insert({
+        workspace_id: workspaceId,
+        report_type: "Financial snapshot",
+        status: snapshot.status,
+        methodology_version: snapshot.methodology,
+        source_snapshot: { ...snapshot, fx },
+        generated_by: auth.userId,
+      })
+      .select("id,report_type,status,generated_at")
+      .single();
+    if (error) throw error;
+    return NextResponse.json({ data }, { status: 201, headers: noStore });
+  } catch {
+    return NextResponse.json(
+      {
+        error:
+          "A financial snapshot could not be generated from this workspace.",
+      },
+      { status: 503 },
+    );
+  }
 }

@@ -29,10 +29,16 @@ function isWorkspace(value: unknown): value is Workspace {
 }
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "The request could not be completed.";
+  return error instanceof Error
+    ? error.message
+    : "The request could not be completed.";
 }
 
-export default function WorkspaceSetup({ onboarding = false }: { onboarding?: boolean }) {
+export default function WorkspaceSetup({
+  onboarding = false,
+}: {
+  onboarding?: boolean;
+}) {
   const router = useRouter();
   const auth = useMonetaAuth();
   const configuration = getSupabaseConfiguration();
@@ -44,7 +50,8 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
   const [error, setError] = useState<string | null>(
     configuration.configured ? null : configuration.error,
   );
-  const [workspaceType, setWorkspaceType] = useState<Workspace["type"]>("personal");
+  const [workspaceType, setWorkspaceType] =
+    useState<Workspace["type"]>("personal");
 
   useEffect(() => {
     if (!auth.ready) return;
@@ -124,7 +131,9 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
     setError(null);
     const formData = new FormData(event.currentTarget);
     const name = String(formData.get("name") ?? "").trim();
-    const baseCurrency = String(formData.get("baseCurrency") ?? "USD").trim().toUpperCase();
+    const baseCurrency = String(formData.get("baseCurrency") ?? "USD")
+      .trim()
+      .toUpperCase();
     const legalName = String(formData.get("legalName") ?? "").trim();
 
     if (!name || name.length > 120) {
@@ -149,15 +158,16 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
         return;
       }
 
-      const supabase = createSupabaseBrowserClient(
-        auth.getSupabaseAccessToken,
+      const supabase = createSupabaseBrowserClient(auth.getSupabaseAccessToken);
+      const { data, error: createError } = await supabase.rpc(
+        "create_workspace",
+        {
+          p_name: name,
+          p_type: workspaceType,
+          p_base_currency: baseCurrency,
+          p_legal_name: workspaceType === "business" ? legalName : null,
+        },
       );
-      const { data, error: createError } = await supabase.rpc("create_workspace", {
-        p_name: name,
-        p_type: workspaceType,
-        p_base_currency: baseCurrency,
-        p_legal_name: workspaceType === "business" ? legalName : null,
-      });
       if (createError) throw createError;
       if (typeof data !== "string" || !/^[0-9a-f-]{36}$/i.test(data)) {
         throw new Error("Workspace creation returned an invalid identifier.");
@@ -186,12 +196,17 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
     return (
       <main className="foundation-screen">
         <section className="foundation-panel">
-          <Link className="foundation-brand" href="/" aria-label="Moneta home"><Logo /></Link>
+          <Link className="foundation-brand" href="/" aria-label="Moneta home">
+            <Logo />
+          </Link>
           <h1>Workspaces aren’t ready yet</h1>
           <p className="foundation-intro">
-            We’re still setting up access to workspaces. You can browse market prices in the meantime.
+            We’re still setting up access to workspaces. You can browse market
+            prices in the meantime.
           </p>
-          <Link className="foundation-back" href="/personal/markets">Browse market prices</Link>
+          <Link className="foundation-back" href="/personal/markets">
+            Browse market prices
+          </Link>
         </section>
       </main>
     );
@@ -202,48 +217,111 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
       <section className="foundation-panel foundation-panel-wide">
         <header className="foundation-header">
           <div>
-            <Link className="foundation-brand" href="/" aria-label="Moneta home"><Logo /></Link>
-            <div className="eyebrow"><span className="eyebrow-line" /> YOUR WORKSPACES</div>
-            <h1>{onboarding ? "Make yourself at home" : "Your workspaces"}<span className="heading-dot">.</span></h1>
+            <Link
+              className="foundation-brand"
+              href="/"
+              aria-label="Moneta home"
+            >
+              <Logo />
+            </Link>
+            <div className="eyebrow">
+              <span className="eyebrow-line" /> YOUR WORKSPACES
+            </div>
+            <h1>
+              {onboarding ? "Make yourself at home" : "Your workspaces"}
+              <span className="heading-dot">.</span>
+            </h1>
           </div>
           <div className="workspace-header-actions">
-            <Link className="secondary-button" href="/account">Account</Link>
-            <button className="secondary-button" onClick={signOut} type="button">Sign out</button>
+            <Link className="secondary-button" href="/account">
+              Account
+            </Link>
+            <button
+              className="secondary-button"
+              onClick={signOut}
+              type="button"
+            >
+              Sign out
+            </button>
           </div>
         </header>
 
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
         {loading ? (
           <p className="foundation-intro">Loading workspaces…</p>
         ) : loadFailed ? (
-          <div role="status"><p className="foundation-intro">We couldn’t finish loading your account. Please try again.</p><button className="secondary-button" type="button" onClick={() => setLoadAttempt(value => value + 1)}>Try again</button></div>
+          <div role="status">
+            <p className="foundation-intro">
+              We couldn’t finish loading your account. Please try again.
+            </p>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => setLoadAttempt((value) => value + 1)}
+            >
+              Try again
+            </button>
+          </div>
         ) : (
           <>
-            <p className="foundation-intro">{onboarding ? "Tell us how you’ll use Moneta. We’ll create a private workspace for your wallets, insights and conversations." : "Keep your own wallets separate from the wallets you manage for work."}</p>
+            <p className="foundation-intro">
+              {onboarding
+                ? "Tell us how you’ll use Moneta. We’ll create a private workspace for your wallets, insights and conversations."
+                : "Keep your own wallets separate from the wallets you manage for work."}
+            </p>
             <div className="workspace-list">
               {workspaces.map((workspace) => (
-                <Link className="workspace-card" href={`/workspaces/${workspace.id}`} key={workspace.id}>
-                  <span className="workspace-avatar">{workspace.type === "personal" ? "P" : "B"}</span>
+                <Link
+                  className="workspace-card"
+                  href={`/workspaces/${workspace.id}`}
+                  key={workspace.id}
+                >
+                  <span className="workspace-avatar">
+                    {workspace.type === "personal" ? "P" : "B"}
+                  </span>
                   <span className="workspace-card-copy">
                     <strong>{workspace.name}</strong>
-                    <small>{workspace.type === "personal" ? "Personal" : "Business"} · {workspace.base_currency}</small>
+                    <small>
+                      {workspace.type === "personal" ? "Personal" : "Business"}{" "}
+                      · {workspace.base_currency}
+                    </small>
                   </span>
                   <span className="workspace-card-arrow">→</span>
                 </Link>
               ))}
               {!onboarding && workspaces.length === 0 && (
-                <p className="foundation-message">No workspaces yet. Create a Personal or Business workspace to get started.</p>
+                <p className="foundation-message">
+                  No workspaces yet. Create a Personal or Business workspace to
+                  get started.
+                </p>
               )}
             </div>
 
-            <form className="foundation-form workspace-create-form" onSubmit={createWorkspace}>
-              <h2>{onboarding ? "Set up your first workspace" : "Create a workspace"}</h2>
+            <form
+              className="foundation-form workspace-create-form"
+              onSubmit={createWorkspace}
+            >
+              <h2>
+                {onboarding
+                  ? "Set up your first workspace"
+                  : "Create a workspace"}
+              </h2>
+              <p className="foundation-note">
+                Already invited to a team?{" "}
+                <Link href="/invitations">Join an existing workspace</Link>
+              </p>
               <label>
                 Workspace type
                 <select
                   onChange={(event) =>
                     setWorkspaceType(
-                      event.target.value === "business" ? "business" : "personal",
+                      event.target.value === "business"
+                        ? "business"
+                        : "personal",
                     )
                   }
                   value={workspaceType}
@@ -254,7 +332,12 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
               </label>
               <label>
                 Workspace name
-                <input autoComplete="organization" maxLength={120} name="name" required />
+                <input
+                  autoComplete="organization"
+                  maxLength={120}
+                  name="name"
+                  required
+                />
               </label>
               {workspaceType === "business" && (
                 <label>
@@ -266,7 +349,11 @@ export default function WorkspaceSetup({ onboarding = false }: { onboarding?: bo
                 Reporting currency
                 <CurrencyPicker />
               </label>
-              <button className="primary-button foundation-submit" disabled={submitting} type="submit">
+              <button
+                className="primary-button foundation-submit"
+                disabled={submitting}
+                type="submit"
+              >
                 {submitting ? "Creating…" : "Create workspace"}
               </button>
             </form>

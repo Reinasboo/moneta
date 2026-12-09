@@ -67,7 +67,9 @@ function getApiBaseUrl() {
   try {
     parsedUrl = new URL(configuredBase);
   } catch {
-    throw new Error("COINGECKO_API_BASE_URL must be a valid CoinGecko API URL.");
+    throw new Error(
+      "COINGECKO_API_BASE_URL must be a valid CoinGecko API URL.",
+    );
   }
 
   const path = parsedUrl.pathname.replace(/\/+$/, "");
@@ -122,6 +124,7 @@ export class CoinGeckoError extends Error {
 export async function requestCoinGeckoJson(
   endpoint: string,
   parameters: Record<string, string>,
+  refreshSeconds = 0,
 ): Promise<unknown> {
   if (
     !endpoint.startsWith("/") ||
@@ -136,7 +139,10 @@ export async function requestCoinGeckoJson(
   url.search = new URLSearchParams(parameters).toString();
   const response = await fetch(url, {
     headers: getApiHeaders(baseUrl),
-    cache: "no-store",
+    ...(refreshSeconds > 0
+      ? { next: { revalidate: refreshSeconds } }
+      : { cache: "no-store" as const }),
+    signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) {
     throw new CoinGeckoError(
@@ -149,7 +155,9 @@ export async function requestCoinGeckoJson(
   return response.json();
 }
 
-async function getProviderErrorMessage(response: Response): Promise<string | undefined> {
+async function getProviderErrorMessage(
+  response: Response,
+): Promise<string | undefined> {
   let payload: unknown;
   try {
     payload = await response.json();
@@ -328,7 +336,10 @@ export async function getMarketOverview(perPage = 50): Promise<MarketCoin[]> {
 
   const payload: unknown = await response.json();
   if (!Array.isArray(payload) || !payload.every(isMarketCoin)) {
-    throw new CoinGeckoError("Market data provider returned an unexpected response.", 502);
+    throw new CoinGeckoError(
+      "Market data provider returned an unexpected response.",
+      502,
+    );
   }
 
   return payload
@@ -403,7 +414,10 @@ export async function searchCoins(query: string): Promise<CoinSearchResult[]> {
 
   const payload: unknown = await response.json();
   if (!isCoinSearchPayload(payload)) {
-    throw new CoinGeckoError("Coin search provider returned an unexpected response.", 502);
+    throw new CoinGeckoError(
+      "Coin search provider returned an unexpected response.",
+      502,
+    );
   }
 
   return payload.coins.slice(0, 20).map((coin) => ({

@@ -56,7 +56,8 @@ function parseDecimal(value: string): DecimalValue | null {
   const unsigned = negative ? value.slice(1) : value;
   const [whole, fraction = ""] = unsigned.split(".");
   const digits = `${whole}${fraction}`.replace(/^0+(?=\d)/, "");
-  const coefficient = BigInt(digits || "0") * (negative ? BigInt(-1) : BigInt(1));
+  const coefficient =
+    BigInt(digits || "0") * (negative ? BigInt(-1) : BigInt(1));
   return { coefficient, scale: fraction.length };
 }
 
@@ -94,18 +95,32 @@ export function multiplyDecimalStrings(
   return multiplyDecimals(leftValue, rightValue);
 }
 
+export function sumDecimalStrings(values: readonly string[]): string | null {
+  let total: DecimalValue = { coefficient: BigInt(0), scale: 0 };
+  for (const value of values) {
+    const normalized = normalizeDecimalInput(value);
+    const parsed = normalized ? parseDecimal(normalized) : null;
+    if (!parsed) return null;
+    total = addDecimals(total, parsed);
+  }
+  return formatDecimal(total);
+}
+
 function formatDecimal(value: DecimalValue): string {
   const negative = value.coefficient < BigInt(0);
   const digits = (negative ? -value.coefficient : value.coefficient)
     .toString()
     .padStart(value.scale + 1, "0");
-  const whole =
-    value.scale === 0 ? digits : digits.slice(0, -value.scale);
+  const whole = value.scale === 0 ? digits : digits.slice(0, -value.scale);
   const fraction =
     value.scale === 0 ? "" : digits.slice(-value.scale).replace(/0+$/, "");
   const normalizedWhole = whole.replace(/^0+(?=\d)/, "");
-  const magnitude = fraction ? `${normalizedWhole}.${fraction}` : normalizedWhole;
-  return negative && value.coefficient !== BigInt(0) ? `-${magnitude}` : magnitude;
+  const magnitude = fraction
+    ? `${normalizedWhole}.${fraction}`
+    : normalizedWhole;
+  return negative && value.coefficient !== BigInt(0)
+    ? `-${magnitude}`
+    : magnitude;
 }
 
 function multiplyDecimals(left: DecimalValue, right: DecimalValue): string {
@@ -189,10 +204,7 @@ export function valueQuantity(
       priceObservedAt ?? undefined,
     );
   }
-  if (
-    Date.parse(priceObservedAt) >
-    Date.parse(normalizedValuationTimestamp)
-  ) {
+  if (Date.parse(priceObservedAt) > Date.parse(normalizedValuationTimestamp)) {
     return unavailable(
       "price_after_valuation_timestamp",
       quote.source,
@@ -317,11 +329,8 @@ function multiplyDivideDecimals(
 ): DecimalValue {
   const precision = 18;
   const numerator =
-    amount.coefficient *
-    part.coefficient *
-    powerOfTen(whole.scale + precision);
-  const denominator =
-    whole.coefficient * powerOfTen(amount.scale + part.scale);
+    amount.coefficient * part.coefficient * powerOfTen(whole.scale + precision);
+  const denominator = whole.coefficient * powerOfTen(amount.scale + part.scale);
   let quotient = numerator / denominator;
   const remainder = numerator % denominator;
   if (remainder * BigInt(2) >= denominator) quotient += BigInt(1);
@@ -399,7 +408,10 @@ export function calculateRealizedPnlFIFO(
 
   const groupKey = (event: NormalizedCostBasisEvent) =>
     JSON.stringify([event.assetId, event.currency]);
-  const ordering = (left: NormalizedCostBasisEvent, right: NormalizedCostBasisEvent) =>
+  const ordering = (
+    left: NormalizedCostBasisEvent,
+    right: NormalizedCostBasisEvent,
+  ) =>
     left.timestamp - right.timestamp ||
     left.sequence - right.sequence ||
     left.eventId.localeCompare(right.eventId);
@@ -444,7 +456,9 @@ export function calculateRealizedPnlFIFO(
     const totalProceeds = parseDecimal(event.totalProceeds);
     const totalFees = parseDecimal(event.fees ?? "0");
     if (!totalProceeds || !totalFees) {
-      throw new Error(`Disposal event ${event.eventId} has invalid proceeds or fees.`);
+      throw new Error(
+        `Disposal event ${event.eventId} has invalid proceeds or fees.`,
+      );
     }
 
     const availableQuantity = lots.reduce(
@@ -460,10 +474,7 @@ export function calculateRealizedPnlFIFO(
     let fees = zero;
     const matches: CostBasisMatch[] = [];
 
-    while (
-      remainingQuantity.coefficient > BigInt(0) &&
-      lots.length > 0
-    ) {
+    while (remainingQuantity.coefficient > BigInt(0) && lots.length > 0) {
       const lot = lots[0];
       const consumedQuantity =
         compareDecimals(remainingQuantity, lot.remainingQuantity) <= 0
@@ -516,10 +527,7 @@ export function calculateRealizedPnlFIFO(
         consumedQuantity,
       );
       lot.remainingCost = subtractDecimals(lot.remainingCost, allocatedCost);
-      remainingQuantity = subtractDecimals(
-        remainingQuantity,
-        consumedQuantity,
-      );
+      remainingQuantity = subtractDecimals(remainingQuantity, consumedQuantity);
       if (lot.remainingQuantity.coefficient === BigInt(0)) lots.shift();
     }
 
@@ -572,29 +580,80 @@ export function operatingFlowTreatment(
   return "review_required";
 }
 
-export type HoldingInput = { assetId: string; quantity: string; price: PriceQuote | null };
+export type HoldingInput = {
+  assetId: string;
+  quantity: string;
+  price: PriceQuote | null;
+};
 export type PortfolioSnapshot = {
   status: "complete" | "partial";
   currency: string;
   totalValue: string;
-  holdings: Array<{ assetId: string; quantity: string; value: string | null; status: "valued" | "unavailable"; reason?: string }>;
+  holdings: Array<{
+    assetId: string;
+    quantity: string;
+    value: string | null;
+    status: "valued" | "unavailable";
+    reason?: string;
+  }>;
   calculationVersion: string;
 };
 
 /** Deterministic, provenance-preserving portfolio aggregation used by both products. */
-export function calculatePortfolioSnapshot(holdings: readonly HoldingInput[], currency: string, valuationTimestamp: string): PortfolioSnapshot {
+export function calculatePortfolioSnapshot(
+  holdings: readonly HoldingInput[],
+  currency: string,
+  valuationTimestamp: string,
+): PortfolioSnapshot {
   const values: PortfolioSnapshot["holdings"] = [];
   let total: DecimalValue = { coefficient: BigInt(0), scale: 0 };
   let partial = false;
   for (const holding of holdings) {
-    const result = valueQuantity(holding.assetId, holding.quantity, holding.price, currency, valuationTimestamp);
-    if (result.status === "unavailable") { partial = true; values.push({ assetId: result.assetId, quantity: result.quantity, value: null, status: "unavailable", reason: result.reason }); continue; }
+    const result = valueQuantity(
+      holding.assetId,
+      holding.quantity,
+      holding.price,
+      currency,
+      valuationTimestamp,
+    );
+    if (result.status === "unavailable") {
+      partial = true;
+      values.push({
+        assetId: result.assetId,
+        quantity: result.quantity,
+        value: null,
+        status: "unavailable",
+        reason: result.reason,
+      });
+      continue;
+    }
     const amount = parseDecimal(result.value);
-    if (!amount) { partial = true; values.push({ assetId: result.assetId, quantity: result.quantity, value: null, status: "unavailable", reason: "invalid_price" }); continue; }
+    if (!amount) {
+      partial = true;
+      values.push({
+        assetId: result.assetId,
+        quantity: result.quantity,
+        value: null,
+        status: "unavailable",
+        reason: "invalid_price",
+      });
+      continue;
+    }
     total = addDecimals(total, amount);
-    values.push({ assetId: result.assetId, quantity: result.quantity, value: result.value, status: "valued" });
+    values.push({
+      assetId: result.assetId,
+      quantity: result.quantity,
+      value: result.value,
+      status: "valued",
+    });
   }
-  return { status: partial ? "partial" : "complete", currency: currency.trim().toUpperCase(), totalValue: formatDecimal(total), holdings: values, calculationVersion: `${financialCalculationVersion}+portfolio-v1` };
+  return {
+    status: partial ? "partial" : "complete",
+    currency: currency.trim().toUpperCase(),
+    totalValue: formatDecimal(total),
+    holdings: values,
+    calculationVersion: `${financialCalculationVersion}+portfolio-v1`,
+  };
 }
 
 export function createEventIdempotencyKey(
@@ -653,7 +712,9 @@ export function findTransferCandidates(
   const eventIds = new Set<string>();
   const normalized = movements.map((movement) => {
     if (!movement.eventId.trim() || eventIds.has(movement.eventId)) {
-      throw new Error("Transfer movement event IDs must be unique and non-empty.");
+      throw new Error(
+        "Transfer movement event IDs must be unique and non-empty.",
+      );
     }
     eventIds.add(movement.eventId);
 
@@ -668,7 +729,9 @@ export function findTransferCandidates(
       quantity.coefficient <= BigInt(0) ||
       !Number.isFinite(occurredAt)
     ) {
-      throw new Error(`Transfer movement ${movement.eventId} is incomplete or invalid.`);
+      throw new Error(
+        `Transfer movement ${movement.eventId} is incomplete or invalid.`,
+      );
     }
 
     return {
@@ -702,7 +765,9 @@ export function findTransferCandidates(
     const possibleMatches = incomingByIdentity.get(identityFor(outgoing)) ?? [];
     for (const incoming of possibleMatches) {
       if (incoming.walletId === outgoing.walletId) continue;
-      const timeDifferenceMs = Math.abs(incoming.occurredAt - outgoing.occurredAt);
+      const timeDifferenceMs = Math.abs(
+        incoming.occurredAt - outgoing.occurredAt,
+      );
       if (timeDifferenceMs > maxTimeDifferenceMs) continue;
 
       candidates.push({

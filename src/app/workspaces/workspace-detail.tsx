@@ -8,7 +8,10 @@ import { useMonetaAuth } from "@/lib/auth/moneta-auth";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { getSupabaseConfiguration } from "@/lib/supabase/config";
 import { isSolanaPublicKey } from "@/lib/solana";
-import { convertCurrencyAmount, formatCurrencyAmount } from "@/lib/currency-format";
+import {
+  convertCurrencyAmount,
+  formatCurrencyAmount,
+} from "@/lib/currency-format";
 import { assertSupportedCurrency, useFxRate } from "@/lib/fx-client";
 import CurrencyPicker from "../components/currency-picker";
 import type {
@@ -53,12 +56,7 @@ type ProviderPnlSummary = {
 };
 
 type WorkspaceRole =
-  | "owner"
-  | "admin"
-  | "finance_manager"
-  | "analyst"
-  | "reviewer"
-  | "reader";
+  "owner" | "admin" | "finance_manager" | "analyst" | "reviewer" | "reader";
 
 function isWorkspace(value: unknown): value is Workspace {
   if (typeof value !== "object" || value === null) return false;
@@ -93,10 +91,14 @@ function isNullableString(value: unknown): value is string | null {
 }
 
 function isNullableNumber(value: unknown): value is number | null {
-  return value === null || (typeof value === "number" && Number.isFinite(value));
+  return (
+    value === null || (typeof value === "number" && Number.isFinite(value))
+  );
 }
 
-function isWalletBalance(value: unknown): value is WalletBalanceSnapshot["balances"][number] {
+function isWalletBalance(
+  value: unknown,
+): value is WalletBalanceSnapshot["balances"][number] {
   if (!isRecord(value)) return false;
   return (
     value.network === "solana" &&
@@ -253,10 +255,16 @@ function isWorkspaceRole(value: unknown): value is WorkspaceRole {
 }
 
 function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "The request could not be completed.";
+  return error instanceof Error
+    ? error.message
+    : "The request could not be completed.";
 }
 
-export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
+export default function WorkspaceDetail({
+  workspaceId,
+}: {
+  workspaceId: string;
+}) {
   const router = useRouter();
   const auth = useMonetaAuth();
   const configuration = getSupabaseConfiguration();
@@ -304,8 +312,10 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
     if (reportingCurrency === "USD") {
       return formatCurrencyAmount(value, "USD", { maximumFractionDigits: 2 });
     }
-    if (fxRate.status === "loading") return `Loading ${reportingCurrency} rate…`;
-    if (fxRate.status === "error") return `${reportingCurrency} conversion unavailable`;
+    if (fxRate.status === "loading")
+      return `Loading ${reportingCurrency} rate…`;
+    if (fxRate.status === "error")
+      return `${reportingCurrency} conversion unavailable`;
     const converted = convertCurrencyAmount(value, fxRate.rate);
     return converted === null
       ? "Unavailable"
@@ -358,6 +368,12 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
         if (!membership || !isWorkspaceRole(membership.role)) {
           throw new Error("Workspace membership could not be verified.");
         }
+        if (active)
+          try {
+            window.localStorage.setItem("moneta.active-workspace", workspaceId);
+          } catch {
+            /* Storage is optional. */
+          }
 
         let organizationRecord: Organization | null = null;
         if (workspaceData.type === "business") {
@@ -446,9 +462,7 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
         return;
       }
 
-      const supabase = createSupabaseBrowserClient(
-        auth.getSupabaseAccessToken,
-      );
+      const supabase = createSupabaseBrowserClient(auth.getSupabaseAccessToken);
       const { error: insertError } = await supabase.from("wallets").insert({
         workspace_id: workspaceId,
         network: "solana",
@@ -472,7 +486,16 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
 
       setWallets(records);
       form.reset();
-      setNotice("Wallet added. Select Refresh balances to see the latest amounts. Balances don’t update automatically yet.");
+      const added = records.find((wallet) => wallet.address === address);
+      if (added)
+        await fetchWithMonetaAuth(auth.getSupabaseAccessToken, "/api/imports", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ walletId: added.id }),
+        });
+      setNotice(
+        "Wallet added. Its first import is queued and will continue in the background.",
+      );
     } catch (insertError) {
       setError(getErrorMessage(insertError));
     } finally {
@@ -498,7 +521,9 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
         .maybeSingle();
       if (updateError) throw updateError;
       if (!isWallet(data)) {
-        throw new Error("Wallet was not updated. Confirm that you have wallet-management permissions.");
+        throw new Error(
+          "Wallet was not updated. Confirm that you have wallet-management permissions.",
+        );
       }
 
       setWallets((current) =>
@@ -534,7 +559,9 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
         throw new Error(message);
       }
       if (!isRecord(payload) || !isWalletBalanceSnapshot(payload.data)) {
-        throw new Error("The wallet balance response had an unexpected format.");
+        throw new Error(
+          "The wallet balance response had an unexpected format.",
+        );
       }
       const snapshot = payload.data;
       if (snapshot.walletAddress !== wallet.address) {
@@ -600,7 +627,9 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
         throw new Error(message);
       }
       if (!isRecord(payload) || !isRecord(payload.data)) {
-        throw new Error("The wallet activity response had an unexpected format.");
+        throw new Error(
+          "The wallet activity response had an unexpected format.",
+        );
       }
 
       const result = payload.data;
@@ -609,7 +638,9 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
           !isWalletPage(result, isWalletTrade) ||
           result.walletAddress !== wallet.address
         ) {
-          throw new Error("The wallet activity response had an unexpected format.");
+          throw new Error(
+            "The wallet activity response had an unexpected format.",
+          );
         }
         setWalletActivity((current) => {
           const previous = current[wallet.id];
@@ -629,7 +660,9 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
           !isWalletPage(result, isWalletTransfer) ||
           result.walletAddress !== wallet.address
         ) {
-          throw new Error("The wallet activity response had an unexpected format.");
+          throw new Error(
+            "The wallet activity response had an unexpected format.",
+          );
         }
         setWalletActivity((current) => {
           const previous = current[wallet.id];
@@ -730,7 +763,9 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
         .maybeSingle();
       if (updateError) throw updateError;
       if (!isOrganization(data)) {
-        throw new Error("Business profile was not saved. Confirm that you have workspace-admin permissions.");
+        throw new Error(
+          "Business profile was not saved. Confirm that you have workspace-admin permissions.",
+        );
       }
 
       setOrganization(data);
@@ -773,7 +808,9 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
         .maybeSingle();
       if (updateError) throw updateError;
       if (!isWorkspace(data)) {
-        throw new Error("Workspace settings were not saved. Confirm that you have workspace-admin permissions.");
+        throw new Error(
+          "Workspace settings were not saved. Confirm that you have workspace-admin permissions.",
+        );
       }
 
       setWorkspace(data);
@@ -788,7 +825,9 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
   function openWorkspaceDashboard() {
     try {
       window.localStorage.setItem("moneta.active-workspace", workspaceId);
-    } catch { /* Workspace access does not depend on browser storage. */ }
+    } catch {
+      /* Workspace access does not depend on browser storage. */
+    }
     router.push(`/${workspace?.type ?? "personal"}/overview`);
     router.refresh();
   }
@@ -799,9 +838,12 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
         <section className="foundation-panel">
           <h1>This workspace isn’t ready yet</h1>
           <p className="foundation-intro">
-            We’re still setting up access to this workspace. You can browse market prices in the meantime.
+            We’re still setting up access to this workspace. You can browse
+            market prices in the meantime.
           </p>
-          <Link className="foundation-back" href="/">Back to market overview</Link>
+          <Link className="foundation-back" href="/overview">
+            Back to overview
+          </Link>
         </section>
       </main>
     );
@@ -810,14 +852,19 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
   return (
     <main className="foundation-screen">
       <section className="foundation-panel foundation-panel-wide">
-        <Link className="foundation-back" href="/workspaces">← All workspaces</Link>
+        <Link className="foundation-back" href="/workspaces">
+          ← All workspaces
+        </Link>
         {loading ? (
           <p className="foundation-intro">Loading workspace…</p>
         ) : workspace ? (
           <>
             <div className="workspace-detail-title">
               <div>
-                <div className="eyebrow"><span className="eyebrow-line" /> {workspace.type.toUpperCase()} WORKSPACE</div>
+                <div className="eyebrow">
+                  <span className="eyebrow-line" />{" "}
+                  {workspace.type.toUpperCase()} WORKSPACE
+                </div>
                 <h1>{workspace.name}</h1>
               </div>
               <button
@@ -829,10 +876,14 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
               </button>
             </div>
             <p className="foundation-intro">
-              Amounts shown in {workspace.base_currency}. Open a wallet to check its latest balances.
+              Amounts shown in {workspace.base_currency}. Open a wallet to check
+              its latest balances.
             </p>
             {reportingCurrency !== "USD" && (
-              <p className="foundation-note" role={fxRate.status === "error" ? "status" : undefined}>
+              <p
+                className="foundation-note"
+                role={fxRate.status === "error" ? "status" : undefined}
+              >
                 {fxRate.status === "ready"
                   ? `USD-denominated wallet data is converted using Frankfurter’s ${fxRate.date} reference rate.`
                   : fxRate.status === "loading"
@@ -840,8 +891,16 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                     : `Local-currency conversion is unavailable: ${fxRate.error}`}
               </p>
             )}
-            {error && <p className="form-error" role="alert">{error}</p>}
-            {notice && <p className="form-notice" role="status">{notice}</p>}
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p className="form-notice" role="status">
+                {notice}
+              </p>
+            )}
 
             <section className="organization-profile">
               <h2>Workspace settings</h2>
@@ -858,7 +917,10 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                   </label>
                   <label>
                     Reporting currency
-                    <CurrencyPicker key={workspace.id + workspace.base_currency} defaultValue={workspace.base_currency} />
+                    <CurrencyPicker
+                      key={workspace.id + workspace.base_currency}
+                      defaultValue={workspace.base_currency}
+                    />
                   </label>
                   <button
                     className="secondary-button"
@@ -926,7 +988,11 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                   )?.lastUpdatedAt ?? null;
                 const activity = walletActivity[wallet.id];
                 return (
-                  <div className="wallet-entry" id={`wallet-${wallet.id}`} key={wallet.id}>
+                  <div
+                    className="wallet-entry"
+                    id={`wallet-${wallet.id}`}
+                    key={wallet.id}
+                  >
                     <span className="workspace-avatar">S</span>
                     <span className="workspace-card-copy">
                       <strong>{wallet.label}</strong>
@@ -1014,35 +1080,35 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                               : formatUsdAmount(balanceSnapshot.totalValueUsd)}
                           </strong>
                           <span>
-                            {balanceSnapshot.totalHoldings} holdings ·
-                            {" "}CoinGecko · provider updated{" "}
+                            {balanceSnapshot.totalHoldings} holdings · CoinGecko
+                            · provider updated{" "}
                             {providerUpdatedAt
                               ? new Date(providerUpdatedAt).toLocaleString()
                               : "time unavailable"}
                           </span>
                         </div>
                         {balanceSnapshot.balances.map((balance, index) => (
-                            <div
-                              className="wallet-balance-token"
-                              key={`${balance.network}:${balance.tokenAddress}:${index}`}
-                            >
-                              <span>
-                                <strong>
-                                  {balance.symbol ??
-                                    balance.name ??
-                                    balance.tokenAddress}
-                                </strong>
-                                <small>
-                                  {balance.balance ??
-                                    `Unresolved (${balance.rawBalance} raw)`}
-                                </small>
-                              </span>
-                              <span>
-                                {balance.valueUsd === null
-                                  ? "Unpriced"
-                                  : formatUsdAmount(balance.valueUsd)}
-                              </span>
-                            </div>
+                          <div
+                            className="wallet-balance-token"
+                            key={`${balance.network}:${balance.tokenAddress}:${index}`}
+                          >
+                            <span>
+                              <strong>
+                                {balance.symbol ??
+                                  balance.name ??
+                                  balance.tokenAddress}
+                              </strong>
+                              <small>
+                                {balance.balance ??
+                                  `Unresolved (${balance.rawBalance} raw)`}
+                              </small>
+                            </span>
+                            <span>
+                              {balance.valueUsd === null
+                                ? "Unpriced"
+                                : formatUsdAmount(balance.valueUsd)}
+                            </span>
+                          </div>
                         ))}
                         {(balanceSnapshot.hasMore === true ||
                           (balanceSnapshot.hasMore === null &&
@@ -1076,7 +1142,9 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                           <span>
                             <small>
                               From sold assets · {reportingCurrency}
-                              {reportingCurrency === "USD" ? "" : " (USD at latest FX rate)"}
+                              {reportingCurrency === "USD"
+                                ? ""
+                                : " (USD at latest FX rate)"}
                             </small>
                             <strong>
                               {formatUsdAmount(
@@ -1089,7 +1157,9 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                           <span>
                             <small>
                               From assets still held · {reportingCurrency}
-                              {reportingCurrency === "USD" ? "" : " (USD at latest FX rate)"}
+                              {reportingCurrency === "USD"
+                                ? ""
+                                : " (USD at latest FX rate)"}
                             </small>
                             <strong>
                               {formatUsdAmount(
@@ -1104,8 +1174,8 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                           CoinGecko methodology · retrieved{" "}
                           {new Date(
                             providerPnlByWallet[wallet.id].observedAt,
-                          ).toLocaleString()}. This is not a Moneta accounting
-                          result.
+                          ).toLocaleString()}
+                          . This is not a Moneta accounting result.
                         </p>
                       </section>
                     )}
@@ -1131,10 +1201,7 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                           </p>
                         ) : activity.view === "trades" ? (
                           activity.items.map((trade) => (
-                            <div
-                              className="wallet-activity-row"
-                              key={trade.id}
-                            >
+                            <div className="wallet-activity-row" key={trade.id}>
                               <span>
                                 <strong>{trade.kind}</strong>
                                 <small>
@@ -1201,20 +1268,32 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                 );
               })}
               {wallets.length === 0 && (
-                <p className="foundation-message">No wallets added yet. Add a public Solana address below to get started.</p>
+                <p className="foundation-message">
+                  No wallets added yet. Add a public Solana address below to get
+                  started.
+                </p>
               )}
             </div>
 
             {canManageWallets && (
-              <form className="foundation-form workspace-create-form" onSubmit={addWallet}>
+              <form
+                className="foundation-form workspace-create-form"
+                onSubmit={addWallet}
+              >
                 <h2>Add a Solana wallet</h2>
                 <p className="foundation-note">
-                  Use a public address only. Moneta never asks for seed phrases or private keys.
-                  Adding an address doesn’t prove ownership. Balances are checked when you refresh them.
+                  Use a public address only. Moneta never asks for seed phrases
+                  or private keys. Adding an address doesn’t prove ownership.
+                  Balances are checked when you refresh them.
                 </p>
                 <label>
                   Public address
-                  <input autoComplete="off" name="address" required spellCheck={false} />
+                  <input
+                    autoComplete="off"
+                    name="address"
+                    required
+                    spellCheck={false}
+                  />
                 </label>
                 <label>
                   Wallet name
@@ -1224,15 +1303,25 @@ export default function WorkspaceDetail({ workspaceId }: { workspaceId: string }
                   Purpose <span>Optional</span>
                   <input maxLength={500} name="purpose" />
                 </label>
-                {error && <p className="form-error" role="alert">{error}</p>}
-                <button className="primary-button foundation-submit" disabled={saving} type="submit">
+                {error && (
+                  <p className="form-error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <button
+                  className="primary-button foundation-submit"
+                  disabled={saving}
+                  type="submit"
+                >
                   {saving ? "Adding wallet…" : "Add wallet"}
                 </button>
               </form>
             )}
           </>
         ) : !error ? (
-          <p className="foundation-message">Workspace not found or you do not have access.</p>
+          <p className="foundation-message">
+            Workspace not found or you do not have access.
+          </p>
         ) : null}
       </section>
     </main>

@@ -1,0 +1,84 @@
+.panel {
+  margin-bottom: 24px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 0 24px 20px;
+}
+.tabs button {
+  padding: 9px 13px;
+  border: 1px solid #ffffff15;
+  border-radius: 6px;
+  background: transparent;
+  color: #aaa99c;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+.tabs button[aria-pressed="true"] {
+  color: #e4d1a8;
+  border-color: #a78d5060;
+  background: #a78d5012;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  align-items: end;
+  padding: 0 24px 24px;
+}
+.controls label,
+.filter {
+  display: grid;
+  gap: 8px;
+  font-size: 11px;
+  color: #b4ab96;
+}
+.controls input,
+.controls select,
+.filter input {
+  background: #141610;
+  color: #eee7d8;
+  border: 1px solid #ffffff20;
+  border-radius: 5px;
+  min-height: 40px;
+  padding: 9px 12px;
+  font: inherit;
+  max-width: 100%;
+}
+.controls label {
+  min-width: 170px;
+  flex: 1;
+}
+.controls button {
+  min-height: 40px;
+}
+.message {
+  padding: 10px 24px 24px;
+  color: #aaa995;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.filter {
+  padding: 0 24px 20px;
+  max-width: 400px;
+}
+.identifier {
+  display: block;
+  font-size: 10px;
+  color: #9c927b;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 7px;
+}
+.panel td {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.panel th {
+  text-transform: capitalize;
+}
