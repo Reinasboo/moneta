@@ -1,10 +1,10 @@
-# Moneta interface
+# Interface and workflows
 
-The interface follows section 11 of `vision_build_plan.md`: separate Personal and Business navigation, charcoal surfaces, warm off-white text, and a restrained champagne accent. Manrope is bundled locally under `public/fonts/` with its open-source license. The logo and interface icons are SVG components.
+The interface supports two workspace modes with direct, reloadable URLs. The
+route map is owned by `src/lib/navigation.ts`; page behavior is implemented in
+`src/app/components/dashboard.tsx` and `workspace-page.tsx`.
 
-## Pages
-
-Each navigation item has a direct, reloadable URL. Unknown modes and page names return a 404.
+## Routes
 
 | Personal | URL |
 | --- | --- |
@@ -34,26 +34,48 @@ Each navigation item has a direct, reloadable URL. Unknown modes and page names 
 | Audit log | `/business/audit-log` |
 | Organisation settings | `/business/settings` |
 
-`/` opens the overview for the saved workspace. `/workspaces` manages workspaces; `/workspaces/[id]` manages a workspace and its wallets. `/account` manages the account. These routes retain the application's authentication and permission checks.
+`/` opens the overview for the selected workspace. `/workspaces` selects or
+creates workspaces; `/workspaces/[id]` manages the selected workspace and
+wallet registry; `/account` manages account settings.
 
-## Available interactions
+## What users can do
 
-- Overview values can be hidden locally with the privacy control.
-- CoinGecko prices, search, global market figures, and seven-day history use the existing API routes.
-- The overview price chart supports pointer inspection and left/right arrow keys.
-- Selecting a market card opens the selected asset through an `asset` URL parameter.
-- Wallet lists come from the active workspace. Lists can be searched and archived wallets included.
-- Wallet links lead to the corresponding entry in workspace management, where balance and activity requests are available.
-- Reports can export the real workspace wallet list as CSV. Spreadsheet formula prefixes are escaped.
-- Settings link to existing account and workspace controls.
-- Personal and Business route selection only loads a workspace of the matching type. It does not merge records between workspaces.
+- Inspect CoinGecko market data, search assets, view a historical chart, and
+  (when configured) open a bounded authenticated live-price stream.
+- Select a workspace reporting currency. Current USD market/wallet values use
+  the latest Frankfurter reference rate; market history uses historical rates.
+  CoinGecko percentage changes remain USD-denominated.
+- Register public Solana addresses, request wallet imports, and inspect
+  snapshots and supported activity with coverage status.
+- Review imported event classifications with a reason; candidate transfer
+  matching is not equivalent to confirmation.
+- Create workspace reports and download CSV/PDF snapshots.
+- Manage price, percentage, and volume alerts whose events are created by the
+  configured market-monitor schedule.
+- Save evidence-aware investigation records, ask read-only AI questions, and
+  manage workspace invitation flow.
 
-## Planned features
+Each feature depends on authentication, required migrations, provider
+configuration, and (where applicable) cron setup. An empty or partial state
+should be understood as data state, not evidence that the underlying chain has
+no activity.
 
-The navigation covers the product plan; it does not imply every planned backend capability is implemented. Combined historical portfolios, automatic reconciliation, investigations, AI chat, alerts, financial report generation, team invitations, and audit history are explicitly marked as unavailable. Suggested assistant questions fill the draft only; sending is disabled. No financial data or assistant answers are fabricated.
+## Accessibility and design
 
-## Design and accessibility
+`src/app/globals.css` contains shared responsive styles. The UI uses a local
+font and the shared icon system. Navigation and form controls have labels and
+visible focus styles; charts support keyboard inspection; tables remain
+scrollable at narrow widths; motion respects reduced-motion settings. Preserve
+these behaviors when changing page composition.
 
-`src/app/globals.css` owns the shared responsive theme. `src/lib/navigation.ts` owns the two navigation lists and page descriptions. Dashboard, workspace, and authentication screens use the same local typeface and icon set.
+## UI truthfulness requirements
 
-Navigation collapses to a labeled icon rail on small screens. Data tables scroll within their panels. Interactive controls have visible keyboard focus, navigation links have accessible names, forms have labels, and motion respects the reduced-motion preference.
+- Show source, currency, timestamp, and coverage where a number might otherwise
+  be mistaken for a complete financial result.
+- Never display a USD amount with a local-currency symbol when FX is missing.
+- Identify provider-reported PnL as provider data, not Moneta accounting.
+- Avoid describing a public wallet as owned or verified.
+- Mark unavailable features as unavailable rather than rendering mock results.
+
+See [Judge guide](./HACKATHON_JUDGE_GUIDE.md) for a recommended walkthrough and
+[Known limitations](./KNOWN_LIMITATIONS.md) for the current boundaries.

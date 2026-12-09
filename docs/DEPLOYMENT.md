@@ -1,43 +1,111 @@
-# Development and deployment setup
+# Development and deployment
 
-## Local application
+This guide covers a safe deployment sequence for Moneta. Verify the target
+environment before each step; local repository state does not prove what is
+running remotely.
 
-1. Install Node.js and npm.
-2. Run `npm ci`.
-3. Copy `.env.example` to `.env.local`.
-4. Configure the Supabase URL and publishable key, Privy app ID, service-role key, Moneta issuer URL and P-256 signing key. Keep all private keys server-side. Privy tokens are verified using its public JWKS; no app secret is needed for this flow.
-5. Add the local application origin to the Privy app's allowed web origins. The Moneta OIDC issuer must be reachable by Supabase; a hosted Supabase project cannot fetch an issuer running only on localhost.
-6. Optionally set a server-side CoinGecko key and the matching API base URL. Never use a `NEXT_PUBLIC_` prefix for the CoinGecko key.
-7. Start the local Supabase stack with Docker available by running `supabase start`.
-8. Apply migrations with `supabase db reset`, then run RLS tests with `supabase test db`.
-9. Run the application with `npm run dev`.
+## Runtime requirements
 
-To enable model-backed answers, set at least one of `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `GOOGLE_AI_API_KEY`, then list the allowed IDs in `MONETA_AI_MODELS` and choose `MONETA_AI_DEFAULT_MODEL`. These keys are server-only. Users select their own default model and private instructions in Account settings; no user preference is shared across accounts.
+- Node.js `>=20.9.0`
+- npm
+- Vercel (or a compatible Next.js host) for the application
+- Supabase Postgres and Data API
+- A publicly reachable HTTPS origin for Moneta's OIDC issuer
+- Docker for local Supabase and pgTAP tests
 
-## Telegram
+## Local setup
 
-Set `TELEGRAM_BOT_TOKEN`, the public `TELEGRAM_BOT_USERNAME`, and a random `TELEGRAM_WEBHOOK_SECRET`. Register the webhook with Telegram:
+1. Run `npm ci`.
+2. Copy `.env.example` to `.env.local`; never read secrets into terminal
+   transcripts or commit `.env.local`.
+3. Configure the relevant Supabase keys, Privy app ID, Moneta P-256 issuer
+   settings, and CoinGecko key as described in
+   [Privy + Supabase authentication](./PRIVY_SUPABASE_AUTH.md).
+4. Add the local web origin to Privy. A hosted Supabase project cannot fetch an
+   issuer that is only reachable on localhost.
+5. Run `supabase start`, `supabase db reset`, and `supabase test db`.
+6. Run `npm run preflight:production`, `npm run typecheck`, `npm test`, and
+   `npm run build`.
+7. Start the app with `npm run dev`.
 
-```text
-https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://your-domain.example/api/telegram/webhook&secret_token=<WEBHOOK_SECRET>
-```
+AI, Telegram, webhook, streaming, FX, and optional Helius features require
+their respective configuration and are independent of basic app startup.
 
-Users link their account from Account → Telegram. Moneta stores only a hashed, short-lived link token. After linking, the webhook maps the Telegram chat to that user and selected workspace, then calls the same authenticated `/api/ai/chat` path used by the dashboard. `/workspace <workspace-id>` switches the active workspace after a membership check. Telegram never receives provider keys, private wallet material or data from another workspace.
+## Production environment
 
-For scheduled monitoring, call `POST /api/cron/market-monitor` from a trusted scheduler with the `x-moneta-cron-secret` header set to `MONETA_CRON_SECRET`. The route uses the server-only service role and deduplicates alert events; it must never be exposed without that secret.
+Set environment variables in the production host's secret manager/Vercel
+settings, not in source control. Use `.env.example` for the variable inventory.
+Important groups:
 
-See [Privy and Supabase auth setup](./PRIVY_SUPABASE_AUTH.md) for issuer configuration and the token flow. The UI reports when required public configuration is missing. Do not enter a wallet seed phrase or private key; Moneta only registers public addresses.
+| Group | Examples | Notes |
+| --- | --- | --- |
+| App | `NEXT_PUBLIC_APP_URL` | Must match the deployed HTTPS origin and redirects |
+| Identity | `NEXT_PUBLIC_PRIVY_APP_ID`, `MONETA_AUTH_ISSUER`, `MONETA_AUTH_PRIVATE_KEY`, `MONETA_AUTH_KEY_ID` | Private signing key stays server-side; register the issuer in Supabase |
+| Supabase | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Service role is server-only and bypasses RLS |
+| Market data | `COINGECKO_API_KEY`, `COINGECKO_API_BASE_URL` | Confirm plan and endpoint entitlements |
+| Optional chain activity | `HELIUS_API_KEY` | Absence must not imply native activity completeness |
+| Schedules | `CRON_SECRET` | Bearer secret used by Vercel Cron; `MONETA_CRON_SECRET` remains a legacy accepted name for market monitor |
+| Optional webhook | `COINGECKO_WEBHOOK_SECRET` | Verify provider signature setup before enabling |
+| AI | provider keys, `MONETA_AI_MODELS`, `MONETA_AI_DEFAULT_MODEL` | Allow-list only models whose provider key is configured |
 
-## Hosted Supabase
+Use Preview-specific credentials, origins, and databases for preview
+deployments. Do not point a preview at production data unless explicitly
+approved.
 
-Link the CLI to the intended Supabase project, review the pending migration, then apply it with `supabase db push`. Deploy Moneta at a stable HTTPS origin, configure the production environment secrets, and register the Moneta issuer as a Custom OIDC provider in Supabase. Configure the production application's allowed web origin in Privy. Follow [Privy and Supabase auth setup](./PRIVY_SUPABASE_AUTH.md) to verify issuer discovery and JWKS before enabling sign-in.
+## Database migration release
 
-The Supabase service-role key is server-only and must be restricted to the identity-provisioning RPC. Dashboard requests use the publishable key and short-lived user-scoped bridge tokens. RLS tests must pass against the target database before deploying financial tables or workspace data.
+On 9 December 2026, all ten migrations through `20261209210000_team_access.sql` were applied to the linked production project. Rollback-only SQL checks verified provisioning, import deduplication, classification review history and cross-workspace access denial. Recheck remote history for each subsequent release.
 
-## Current deployment state
+Before any database release:
 
-The repository is connected to the `moneta` Vercel project (`https://moneta-sand-mu.vercel.app`) under the `reinasboo` account. The Supabase CLI is linked to the healthy production project `moneta` in `eu-west-1` (ref `pgjqvdaizxxyjnqdmpxs`).
+1. Verify the linked project reference and environment.
+2. Run `supabase migration list --remote` and compare local and remote state.
+3. Review SQL, grants, RLS policies, and any backfill/locking implications.
+4. Test with `supabase db reset` and `supabase test db` locally.
+5. Back up production data and obtain explicit approval.
+6. Apply only the reviewed migrations, then verify routes and RLS.
 
-Production environment variables are configured in Vercel. All six schema migrations were applied on December 9, 2026, and the production Moneta OIDC issuer is registered in Supabase. A signed non-member token successfully queried the Data API with no workspace visibility. A rollback-only provisioning check verified new identity creation, NGN currency persistence, owner membership and isolation from another identity. The pgTAP CLI runner requires Docker, which is unavailable on this machine.
+`supabase db push` is a production write when linked to production. Never use
+it as an exploratory check.
 
-Review future migrations and apply them with `supabase db push --remote`. Preview environments need their own environment variables and auth origin configuration.
+## Authentication setup
+
+Deploy Moneta to a stable HTTPS domain, configure the domain in the Privy app,
+and set `MONETA_AUTH_ISSUER` to
+`https://<domain>/api/auth/issuer`. Verify the public
+`/.well-known/openid-configuration` and `/.well-known/jwks.json` endpoints.
+Configure that exact issuer as Supabase Custom OIDC. Follow the step-by-step
+[authentication guide](./PRIVY_SUPABASE_AUTH.md) and test sign-in, RLS-scoped
+reads, workspace creation, and logout.
+
+## Scheduled jobs and integrations
+
+`vercel.json` declares two daily UTC cron jobs:
+
+| Route | Schedule | Authentication |
+| --- | --- | --- |
+| `/api/cron/wallet-imports` | `0 6 * * *` | `Authorization: Bearer <CRON_SECRET>` |
+| `/api/cron/market-monitor` | `15 6 * * *` | Bearer secret or `x-moneta-cron-secret` |
+
+Set `CRON_SECRET` in the hosting environment. Verify the production host has
+registered both schedules; local `vercel.json` alone does not run them.
+Optional Telegram and CoinGecko webhooks require HTTPS and their configured
+shared secrets. See [Operations](./OPERATIONS.md).
+
+## Recorded deployment state
+
+On 9 December 2026, all ten migrations through `20261209210000_team_access.sql` were applied to the linked production project. Rollback-only SQL checks verified provisioning, import deduplication, classification review history and cross-workspace access denial. Recheck remote history for each subsequent release.
+
+## Release gates
+
+- [ ] Correct commit, Vercel project, environment, and Supabase project confirmed.
+- [ ] Local and remote migration lists compared; pending SQL reviewed.
+- [ ] `npm run preflight:production` passes without displaying secret values.
+- [ ] `npm run typecheck`, `npm test`, and `npm run build` pass.
+- [ ] Auth issuer, Privy origin, RLS, and workspace isolation smoke-tested.
+- [ ] CoinGecko markets and a permitted public-wallet import smoke-tested.
+- [ ] Currency, partial-coverage, report, and enabled scheduler paths smoke-tested.
+- [ ] Optional providers and webhook integrations tested only if enabled.
+- [ ] Rollback/restore path and operator contact confirmed.
+
+See [Judge guide](./HACKATHON_JUDGE_GUIDE.md) for a safe demo checklist.

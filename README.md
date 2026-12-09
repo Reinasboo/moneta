@@ -1,21 +1,56 @@
 # Moneta
 
-Moneta is a private financial intelligence workspace for people and small teams who want a clear view of their money across wallets, markets and decisions. It combines a calm dark dashboard with auditable market data, workspace-level access control and an AI copilot that can be used in the web app or through Telegram.
+**Understand your onchain finances.**
 
-The product is designed around one simple promise: answer financial questions with the evidence, context and boundaries needed to make a better decision. Moneta is not a custody product, exchange or investment adviser. It never asks for seed phrases or private keys.
+Built for [Long Tail: A Solana Hackathon](https://superteam.fun/earn/hackathon/long-tail/) ? **Analytics, Data & Media**
+
+[Open Moneta](https://moneta-sand-mu.vercel.app) ? [Submission brief](docs/HACKATHON_SUBMISSION.md) ? [Documentation](docs/README.md)
+
+Moneta is a read-only financial intelligence workspace for individuals and
+small finance teams. It brings CoinGecko market context together with
+provider-supported Solana wallet data, then keeps the source, freshness, and
+coverage visible as users inspect holdings, review activity, and create
+reporting snapshots.
+
+Moneta is not a wallet, exchange, custodian, or investment adviser. It never
+asks for seed phrases or private keys and cannot sign or move funds.
+
+> **For judges:** start with the [Moneta judge guide](docs/HACKATHON_JUDGE_GUIDE.md)
+> for the product story, recommended demo flow, and precise interpretation of
+> the data.
+>
+> **For operators:** start with the [operations runbook](docs/OPERATIONS.md)
+> and [deployment guide](docs/DEPLOYMENT.md). A feature present in this
+> repository is not automatically enabled in a deployed environment.
 
 ## What is included
 
-- **Overview dashboard** — portfolio value, market movement, recent activity and a concise “what changed” view.
-- **Workspaces** — separate personal and business contexts with explicit membership, row-level isolation and a configurable reporting currency.
-- **Wallet registry** — register public Solana addresses, label them and keep the source of every balance visible.
-- **Market intelligence** — CoinGecko-backed asset search, prices, market data, watchlists and cache-aware requests.
-- **Financial engine** — holdings, performance, cash-flow style summaries, exposure and portfolio snapshots.
-- **AI workspace** — model-agnostic chat, user memory, private instructions, model preferences and tool-backed answers.
-- **Telegram bridge** — link a Telegram account to a Moneta workspace and ask the same authenticated copilot questions away from the dashboard.
-- **Monitoring** — cron-ready market checks and deduplicated alert events.
-- **Brand system** — abstract Moneta mark, favicon, app icons and reusable brand assets in `public/brand`.
-- **Security foundation** — Privy identity, Moneta-signed short-lived bridge tokens, Supabase RLS and server-only provider credentials.
+- **Market intelligence** — CoinGecko asset discovery, market snapshots, historical charts, optional bounded live price streaming, and provider capability exploration.
+- **Solana wallet intelligence** — public-address registry, on-demand/background import, token-balance snapshots, supported activity, and explicit import coverage.
+- **Reviewable finance workflows** — local-currency presentation, activity classification review, workspace-scoped reports, alerts, investigations, and team invitations.
+- **Personal and Business workspaces** — separate navigation and records, workspace membership, role-based access, and Supabase row-level security.
+- **Grounded assistant** — read-only market and workspace questions with provider and evidence boundaries; availability depends on configured AI providers.
+- **Authentication and integrations** — Privy sign-in, a short-lived Moneta token bridge to Supabase, CoinGecko, optional Helius activity, Frankfurter reference FX, and optional Telegram.
+
+See the [capability matrix](docs/COINGECKO_CAPABILITY_MATRIX.md) and
+[known limitations](docs/KNOWN_LIMITATIONS.md) before making coverage or
+production-readiness claims.
+
+## How CoinGecko API is used
+
+CoinGecko powers asset discovery, prices, historical charts and Solana token/pool research. Supported wallet APIs feed balance snapshots and activity imports. The research workbench exposes 65 registered capabilities across market, exchange, derivatives, onchain, RWA, NFT and treasury research. On 9 December 2026, 64 controlled requests succeeded; one top-trader sample returned 404. A separate WebSocket probe received a live price update. See the [capability matrix and evidence](docs/COINGECKO_CAPABILITY_MATRIX.md).
+
+## How Solana is used
+
+Users add public Solana addresses to a workspace. Imports persist supported wallet balances and activity as source records, then calculate holdings and expose movements for review. Optional Helius indexing adds native SOL transfers and fees. Moneta reads chain data without signing transactions or taking custody.
+
+## Work completed from 1 December onwards
+
+The event-window implementation includes workspace onboarding, the Privy/Supabase identity bridge, currency selection, market research, wallet import jobs, financial event review, immutable reports, alerts, team access and scoped AI context. Release `18a65db` adds the expanded research workbench, persisted finance workflows and the Overview routing fix. The [original build plan](vision_build_plan.md) records the broader vision; [known limitations](docs/KNOWN_LIMITATIONS.md) defines the current boundary.
+
+## Product captures and demo
+
+The [submission brief](docs/HACKATHON_SUBMISSION.md) contains a three-minute recording plan and material checklist. Two to four screenshots or GIFs and a public demo video still need to be captured from the final deployment and linked here before submission.
 
 ## Reporting currencies
 
@@ -27,32 +62,39 @@ Each workspace's reporting currency controls how CoinGecko USD market values and
 Web dashboard / Telegram
           │
           ▼
-Next.js route handlers ── CoinGecko ── Solana RPC
+Next.js route handlers ── CoinGecko market + wallet APIs
           │
           ├── Moneta auth bridge (Privy → signed workspace token)
-          ├── AI gateway (OpenAI / Anthropic / Google / compatible APIs)
-          └── Supabase (Postgres, RLS, Auth/OIDC, Realtime)
+          ├── Optional Helius native Solana activity + Frankfurter reference FX
+          ├── AI gateway (configured providers only)
+          └── Supabase (Postgres, RLS, Auth/OIDC, import jobs, evidence)
 ```
 
-Every request is resolved in a workspace context. The AI gateway receives a constrained tool registry and a user-scoped context; it does not get arbitrary database access or provider secrets. Telegram messages use the same `/api/ai/chat` path as the web application after the chat has been securely linked.
+Public market data uses shared provider routes. User and wallet records use
+authenticated workspace-scoped requests. Import and monitoring jobs use
+server-only credentials and are bounded by configured schedulers and provider
+limits. The AI gateway receives scoped context and server-defined tools, not
+database credentials or provider secrets. For request flows and trust
+boundaries, see [Architecture](docs/ARCHITECTURE.md).
 
 ## Repository map
 
 ```text
 src/app/                 Pages and route handlers
-src/components/          Shared dashboard, navigation and UI components
+src/app/components/      Dashboard, workspace views and UI components
 src/lib/                 Auth, AI, CoinGecko, Solana, Supabase and domain services
 supabase/migrations/     Ordered production schema and RLS migrations
 supabase/tests/          pgTAP policies and isolation tests
 scripts/                 Brand generation and production preflight checks
-docs/                    Deployment, auth, AI and product implementation notes
+docs/                    Judge guide, operator runbooks, product and engineering docs
 public/brand/            Favicon, logo and generated brand exports
 tests/                   Node test suite for core financial and security logic
 ```
 
 ## Run locally
 
-Requirements: Node.js 20.9 or newer, npm, and Docker if you want the local Supabase stack.
+Requirements: Node.js 20.9 or newer and npm. Docker is needed to run the local
+Supabase stack and its database tests.
 
 ```bash
 npm ci
@@ -70,8 +112,14 @@ npm run typecheck
 npm test
 npm run build
 npm run start
+npm run preflight:production
 npm run brand:build
 ```
+
+`npm run preflight:production` validates required environment-variable shape
+without printing secret values. For local sign-in and workspace data, use a
+configured Supabase project and a publicly reachable Moneta OIDC issuer;
+localhost alone cannot serve the issuer to hosted Supabase.
 
 ## Environment configuration
 
@@ -82,9 +130,10 @@ Use `.env.example` as the complete key list. The most important groups are:
 | Supabase | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Browser client, RLS-backed data and server-only provisioning |
 | Identity | `NEXT_PUBLIC_PRIVY_APP_ID`, `PRIVY_APP_SECRET_KEY`, `MONETA_AUTH_ISSUER`, `MONETA_AUTH_PRIVATE_KEY`, `MONETA_AUTH_KEY_ID` | Privy login and Moneta OIDC/JWT bridge |
 | Market data | `COINGECKO_API_KEY`, `COINGECKO_API_BASE_URL`, `HELIUS_API_KEY` | CoinGecko and Solana data providers |
-| AI | `MONETA_AI_DEFAULT_MODEL`, `MONETA_AI_MODELS`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_AI_API_KEY`, `MONETA_OPENAI_BASE_URL` | Multi-provider model gateway |
+| AI | `MONETA_AI_DEFAULT_MODEL`, `MONETA_AI_MODELS`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_AI_API_KEY`, `OPENROUTER_API_KEY`, `MONETA_OPENAI_BASE_URL` | Multi-provider model gateway |
 | Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | Account linking and webhook verification |
-| App and jobs | `NEXT_PUBLIC_APP_URL`, `MONETA_CRON_SECRET` | Redirects, metadata, webhooks and scheduled monitoring |
+| App and jobs | `NEXT_PUBLIC_APP_URL`, `CRON_SECRET` (or `MONETA_CRON_SECRET`) | Redirects, metadata, wallet-import and market-monitor schedules |
+| Optional delivery | `COINGECKO_WEBHOOK_SECRET` | Verifies signed CoinGecko webhook events |
 
 Provider keys are server-only. Never prefix a secret with `NEXT_PUBLIC_`, paste a private key into a wallet field or commit `.env.local`.
 
@@ -97,10 +146,13 @@ supabase start
 supabase db reset
 supabase test db
 supabase link --project-ref pgjqvdaizxxyjnqdmpxs
-supabase db push
+supabase db push --remote
 ```
 
-`supabase db push` is a production write. Run it from the reviewed commit and confirm the target project first. The migration set creates workspace isolation, AI preferences and conversations, Telegram linking, wallet/portfolio data and the supporting RLS policies.
+`supabase db push --remote` writes to the linked hosted database. Review the migration diff, verify
+the target project and compare local/remote migration history before applying.
+Do not assume every migration currently in the repository is already deployed.
+See the [deployment guide](docs/DEPLOYMENT.md) for release checks.
 
 ## Vercel deployment
 
@@ -132,33 +184,35 @@ Register the webhook against the deployed HTTPS origin:
 https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://your-domain.example/api/telegram/webhook&secret_token=<TELEGRAM_WEBHOOK_SECRET>
 ```
 
-The webhook route rejects requests without the matching `X-Telegram-Bot-Api-Secret-Token`. It never exposes model keys, private wallet material or another workspace’s data.
+The webhook route rejects requests without the matching
+`X-Telegram-Bot-Api-Secret-Token`. Verify current webhook behavior and provider
+data-handling terms before enabling Telegram in production.
 
 ## AI configuration and accuracy
 
-Moneta supports multiple providers and per-user model selection. `MONETA_AI_MODELS` is an allow-list; `MONETA_AI_DEFAULT_MODEL` must be one of its entries. Provider adapters normalize responses and the policy layer limits tools, validates workspace scope and records conversation/memory state.
+Moneta supports multiple providers through a server-managed model allow-list. Personal instructions and conversation history are scoped to each user and workspace. Model names are not exposed in the product interface. `MONETA_AI_MODELS` is an allow-list; `MONETA_AI_DEFAULT_MODEL` must be one of its entries. Provider adapters normalize responses and the policy layer limits tools, validates workspace scope and records conversation/memory state.
 
 Financial answers should be grounded in a live tool result or clearly marked as an estimate. The model is not treated as an authority: users should verify prices, tax obligations and execution decisions independently. See [docs/AI_TRAINING_PLAYBOOK.md](docs/AI_TRAINING_PLAYBOOK.md) for evaluation, grounding and failure-handling guidance.
 
-## Production checklist
+## Documentation and product status
 
-- [ ] Production HTTPS domain and `NEXT_PUBLIC_APP_URL` configured.
-- [ ] Privy origins and Supabase Custom OIDC issuer configured.
-- [ ] Supabase migrations reviewed, pushed and RLS tests passing.
-- [ ] All required Vercel environment variables set in the correct scopes.
-- [ ] `npm run preflight:production`, `npm run typecheck`, `npm test` and `npm run build` passing.
-- [ ] Telegram webhook secret set and webhook registered after deployment.
-- [ ] Cron scheduler sends `x-moneta-cron-secret` to `/api/cron/market-monitor`.
-- [ ] No secrets, seed phrases or private keys in logs, commits or client bundles.
-- [ ] Preview and production smoke tests completed with a real workspace and a non-custodial public wallet.
+The [documentation index](docs/README.md) is the map for all product,
+engineering, security, and operations material. The [vision build plan](vision_build_plan.md)
+records broader product intent; it is not a shipped-feature checklist. Use the
+[judge guide](docs/HACKATHON_JUDGE_GUIDE.md) and capability matrix for current
+claims, and the operations runbook for pre-demo verification.
 
 ## Further documentation
 
 - [Deployment runbook](docs/DEPLOYMENT.md)
+- [Operations runbook](docs/OPERATIONS.md)
+- [Hackathon judge guide](docs/HACKATHON_JUDGE_GUIDE.md)
+- [Documentation index](docs/README.md)
+- [CoinGecko capability matrix](docs/COINGECKO_CAPABILITY_MATRIX.md)
 - [Privy + Supabase authentication](docs/PRIVY_SUPABASE_AUTH.md)
 - [AI training playbook](docs/AI_TRAINING_PLAYBOOK.md)
 - [Vision build plan](vision_build_plan.md)
 
 ## License
 
-This repository is private and intended for the Moneta product team. Add a license before distributing the code outside the team.
+No license is declared in this repository. The hackathon requires public source access. Confirm anonymous repository access and select a license before submission.

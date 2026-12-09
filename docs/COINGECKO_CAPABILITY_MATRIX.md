@@ -1,37 +1,90 @@
 # CoinGecko capability matrix
 
-Status reflects documentation review and requests made from this development environment on 2026-12-09. "Not tested" and "key unavailable" are deliberately distinct from unsupported.
+**Verified:** 9 December 2026 ? **Audience:** judges, engineers and operators
 
-## Environment and test results
+The research workbench exposes 65 registered capabilities through an authenticated, server-side integration. The controlled REST sweep succeeded for 64 capabilities. One top-trader request returned 404 for the sample token; this does not establish that the endpoint is unavailable for every token.
 
-- `COINGECKO_API_KEY` and the official Pro API base are configured only in the ignored local `.env.local` file. No credential value is committed or logged. `.env.example` contains only an empty placeholder.
-- Authenticated requests to global, coin list, asset platforms, simple price, onchain networks, Solana wallet balances, Solana wallet trades, Solana wallet transfers, and Solana wallet PnL all returned HTTP 200.
-- Wallet endpoint probes used only the public Solana System Program address (`11111111111111111111111111111111`); no personal wallet address or private credential was used. Response values were not saved.
-- HTTP 200 confirms access to these tested requests, not the exact commercial plan, rate limits, completeness of historical coverage, or production licensing terms.
+[Recorded public responses](./evidence/coingecko-verification.json) contain endpoint identifiers, results and source samples. Credentials and personal wallet records are excluded. Rerun `npx tsx scripts/verify-coingecko.ts` with a configured server key to refresh the evidence; it makes provider requests and consumes credits.
 
-## Capability matrix
+## Research request results
 
-| API family and endpoints | Product use | Documentation / plan finding | Runtime status here | Moneta status |
-| --- | --- | --- | --- | --- |
-| Coin search (`/search`), coin IDs (`/coins/list`), asset platforms (`/asset_platforms`) | Asset identification and research | Documented in the [endpoint overview](https://docs.coingecko.com/reference/endpoint-overview.md). | `/search`, `/coins/list`, and `/asset_platforms` returned 200 with the configured server key. | `/search` is integrated; coin IDs and asset platforms are not. |
-| Coin markets (`/coins/markets`), spot price (`/simple/price`, `/simple/token_price/{id}`) | Market views and valuation inputs | `/coins/markets` supports pagination and market fields; see [Coins List with Market Data](https://docs.coingecko.com/reference/coins-markets.md). | `/coins/markets` and `/simple/price` returned 200. | `/coins/markets` is integrated; simple spot price and persisted portfolio valuations are not. |
-| Coin metadata and history (`/coins/{id}`, `/coins/{id}/history`, `/coins/{id}/market_chart`, `/coins/{id}/market_chart/range`, `/coins/{id}/ohlc`) | Research and historical pricing | Documented; the historical chart guide says Basic historical access is limited to the past two years. See [market chart](https://docs.coingecko.com/reference/coins-id-market-chart.md). | `/coins/bitcoin/market_chart?days=7` returned 200 keyless; other endpoints not tested. | `/coins/{id}/market_chart` is integrated at `GET /api/history/{coinId}`; the other endpoints are not. |
-| Global markets, categories and trending (`/global`, `/global/decentralized_finance_defi`, `/coins/categories`, `/coins/categories/list`, `/search/trending`) | Market context and discovery | Documented in the [endpoint overview](https://docs.coingecko.com/reference/endpoint-overview.md). | `/global` and `/coins/categories` returned 200; remaining routes not tested. | `/global` and `/coins/categories` are integrated; other category/trending endpoints are not. |
-| Centralized exchanges and derivatives (`/exchanges`, `/exchanges/{id}`, `/exchanges/{id}/tickers`, `/derivatives`, `/derivatives/exchanges`) | Venue and derivatives research | Documented in the [endpoint overview](https://docs.coingecko.com/reference/endpoint-overview.md); plan-specific access is not confirmed. | Not tested. | Not integrated. |
-| Onchain network/token/pool data (`/onchain/networks`, token search/details, pools, pool OHLCV, trades, new/trending pools) | DEX market research and liquidity | Network IDs are GeckoTerminal IDs, not CoinGecko asset-platform IDs. See [Querying Onchain Data](https://docs.coingecko.com/docs/querying-onchain-data.md). | `/onchain/networks` returned 401 keyless; remaining endpoints not tested. | Not integrated. |
-| Wallet balances (`/onchain/wallets/{address}/balances`) | Wallet holdings | Current docs list `solana` as a supported network and state the endpoint requires Analyst plan or above. Mixed VM families must be queried separately. See [Token Balances by Wallet Address](https://docs.coingecko.com/reference/wallet-token-balances.md). | Solana request returned 200 with the configured key and public System Program address. | Integrated through authenticated `GET /api/workspaces/{workspaceId}/wallets/{walletId}?view=balances`; the UI refresh is user initiated. |
-| Wallet trades (`/onchain/networks/{network}/wallets/{address}/trades`) | Trading history | Current docs state Analyst plan or above and limit explicit date windows to 30 days; omitted dates return the most recent seven days. See [Trades by Wallet Address](https://docs.coingecko.com/reference/wallet-trades.md). | Solana request returned 200 with the configured key and public System Program address. | Integrated as a cursor-paginated server service; the authenticated wallet route exposes it. Coverage is limited to provider's recent default window. |
-| Wallet token transfers (`/onchain/networks/{network}/wallets/{address}/transfers`) | Wallet movements and reconciliation | Current docs list `solana` and state Analyst plan or above; explicit date windows are limited to 30 days. Native token transfers, including SOL, are not supported by this endpoint. See [Token Transfers by Wallet Address](https://docs.coingecko.com/reference/wallet-token-transfers.md). | Solana request returned 200 with the configured key and public System Program address. | Integrated as a cursor-paginated server service; native SOL movements remain unavailable through this endpoint. |
-| Wallet PnL (`/onchain/wallets/{address}/pnl`) | Provider-reported wallet performance | Current docs state Analyst plan or above. Provider PnL methodology must remain distinct from Moneta calculations. See [PnL by Wallet Address](https://docs.coingecko.com/reference/wallet-pnl.md). | Solana request returned 200 with the configured key and public System Program address. | Integrated as explicitly provider-reported data, not a Moneta PnL calculation. |
-| Holders, traders and token security | Concentration and token due diligence | Documented as onchain endpoint families; endpoint- and plan-level access must be checked against the selected plan. See [Endpoint Overview](https://docs.coingecko.com/reference/endpoint-overview.md). | Not tested. | Not integrated. |
-| RWA, NFT and public treasury data | Tokenized asset, collection and treasury research | Documented endpoint families; access and supported assets are endpoint-specific. See [Endpoint Overview](https://docs.coingecko.com/reference/endpoint-overview.md). | Not tested. | Not integrated. |
-| WebSocket and webhooks | Live monitoring and event delivery | Documented separately; connection limits, event coverage and plan entitlements are not confirmed. See [WebSocket docs](https://docs.coingecko.com/websocket/index.md) and [Webhook docs](https://docs.coingecko.com/webhooks/index.md). | Not tested. | Not integrated. |
-| CoinGecko MCP / agent integration | AI market research | Documentation lists an MCP integration; Moneta still needs its own workspace-scoped tool authorization. See [CoinGecko MCP](https://docs.coingecko.com/ai-integration/mcp-server.md). | Not tested. | Not integrated. |
+| Capability | Endpoint | Recorded result |
+| --- | --- | --- |
+| `coin-search` | `/search` | verified |
+| `coin-list` | `/coins/list` | verified |
+| `coin-markets` | `/coins/markets` | verified |
+| `coin-details` | `/coins/{assetId}` | verified |
+| `coin-tickers` | `/coins/{assetId}/tickers` | verified |
+| `coin-history` | `/coins/{assetId}/market_chart` | verified |
+| `coin-ohlc` | `/coins/{assetId}/ohlc` | verified |
+| `coin-historical-date` | `/coins/{assetId}/history` | verified |
+| `new-coins` | `/coins/list/new` | verified |
+| `gainers-losers` | `/coins/top_gainers_losers` | verified |
+| `trending` | `/search/trending` | verified |
+| `coin-screen` | `/coins/megafilter` | verified |
+| `global-market` | `/global` | verified |
+| `global-defi` | `/global/decentralized_finance_defi` | verified |
+| `global-history` | `/global/market_cap_chart` | verified |
+| `categories` | `/coins/categories` | verified |
+| `category-list` | `/coins/categories/list` | verified |
+| `exchanges` | `/exchanges` | verified |
+| `exchange-details` | `/exchanges/{exchangeId}` | verified |
+| `exchange-tickers` | `/exchanges/{exchangeId}/tickers` | verified |
+| `exchange-history` | `/exchanges/{exchangeId}/volume_chart` | verified |
+| `derivatives` | `/derivatives` | verified |
+| `derivative-exchanges` | `/derivatives/exchanges` | verified |
+| `derivative-details` | `/derivatives/exchanges/{exchangeId}` | verified |
+| `derivative-underlyings` | `/derivatives/underlyings` | verified |
+| `networks` | `/onchain/networks` | verified |
+| `dexes` | `/onchain/networks/{network}/dexes` | verified |
+| `pool-search` | `/onchain/search/pools` | verified |
+| `onchain-pools` | `/onchain/networks/{network}/pools` | verified |
+| `pool-details` | `/onchain/networks/{network}/pools/{address}` | verified |
+| `pool-info` | `/onchain/networks/{network}/pools/{address}/info` | verified |
+| `pool-ohlcv` | `/onchain/networks/{network}/pools/{address}/ohlcv/{timeframe}` | verified |
+| `pool-trades` | `/onchain/networks/{network}/pools/{address}/trades` | verified |
+| `pool-liquidity` | `/onchain/networks/{network}/pools/{address}/liquidity_events` | verified |
+| `new-pools` | `/onchain/networks/{network}/new_pools` | verified |
+| `trending-pools` | `/onchain/networks/{network}/trending_pools` | verified |
+| `pool-screen` | `/onchain/pools/megafilter` | verified |
+| `onchain-tokens` | `/onchain/networks/{network}/tokens/{address}` | verified |
+| `security` | `/onchain/networks/{network}/tokens/{address}/info` | verified |
+| `token-pools` | `/onchain/networks/{network}/tokens/{address}/pools` | verified |
+| `token-prices` | `/onchain/simple/networks/{network}/token_price/{address}` | verified |
+| `token-trades` | `/onchain/networks/{network}/tokens/{address}/trades` | verified |
+| `token-ohlcv` | `/onchain/networks/{network}/tokens/{address}/ohlcv/{timeframe}` | verified |
+| `holders` | `/onchain/networks/{network}/tokens/{address}/top_holders` | verified |
+| `holder-history` | `/onchain/networks/{network}/tokens/{address}/holders_chart` | verified |
+| `top-traders` | `/onchain/networks/{network}/tokens/{address}/top_traders` | 404 |
+| `onchain-categories` | `/onchain/categories` | verified |
+| `category-pools` | `/onchain/categories/{categoryId}/pools` | verified |
+| `rwa` | `/rwas/markets` | verified |
+| `rwa-list` | `/rwas/list` | verified |
+| `rwa-details` | `/rwas/{assetId}` | verified |
+| `rwa-tickers` | `/rwas/{assetId}/tickers` | verified |
+| `rwa-history` | `/rwas/{assetId}/market_chart` | verified |
+| `rwa-issuers` | `/rwas/issuers/list` | verified |
+| `nft` | `/nfts/markets` | verified |
+| `nft-list` | `/nfts/list` | verified |
+| `nft-details` | `/nfts/{assetId}` | verified |
+| `nft-history` | `/nfts/{assetId}/market_chart` | verified |
+| `nft-tickers` | `/nfts/{assetId}/tickers` | verified |
+| `public-treasuries` | `/companies/public_treasury/{assetId}` | verified |
+| `government-treasuries` | `/governments/public_treasury/{assetId}` | verified |
+| `treasury-entities` | `/entities/list` | verified |
+| `treasury-details` | `/public_treasury/{entityId}` | verified |
+| `treasury-history` | `/public_treasury/{entityId}/{assetId}/holding_chart` | verified |
+| `treasury-transactions` | `/public_treasury/{entityId}/transaction_history` | verified |
 
-## Phase 0 exit blockers
+## Separate integrations
 
-1. Verify the key's exact plan, API usage, rate limits, and access to remaining pools, holders, security, RWA, NFT, and realtime endpoints.
-2. Verify additional wallet networks independently before enabling them. In particular, wallet transfer data does not include native SOL transfers.
-3. Capture sanitized response fixtures for non-empty wallet history and record timestamps, network IDs, pagination limits, and data windows.
+| Integration | Verification | Product boundary |
+| --- | --- | --- |
+| Wallet balances, trades, transfers and PnL | Public System Program address probes returned 200 | Access verified; no nonempty historical wallet coverage claim |
+| WebSocket price delivery | Separate probe received a live Bitcoin update | Authenticated SSE bridge, bounded sessions and global/user leases |
+| CoinGecko webhooks | Signature verification and idempotent storage implemented | Provider activation and signing secret required; excluded from complimentary hackathon access |
+| Native SOL activity | Helius public-address probe succeeded; synthetic amount/fee tests pass | Optional indexer; bounded activity window |
 
-Do not treat CoinGecko's GeckoTerminal network coverage as proof of wallet endpoint support. A successful market request is not evidence that wallet analytics are enabled.
+The registry is in `src/lib/coingecko-platform.ts`. Provider access is request-specific and can change with entitlement, rate limits and token coverage. Research output is not automatically a persisted financial ledger.
+
+See [integration architecture](./COINGECKO_INTEGRATION.md), [financial methodology](./FINANCIAL_METHODOLOGY.md) and the [official track requirements](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data/).

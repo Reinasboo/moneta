@@ -1,20 +1,59 @@
-# Financial methodology status
+# Financial methodology
 
-The financial engine is intentionally conservative until Moneta's accounting policies are explicitly chosen and supported by source data.
+This document states which calculations exist and what they do not establish.
+Moneta is not an accounting, tax, investment, or audit service.
 
-## Implemented primitives
+## Implemented calculation primitives
 
-- Spot valuation uses exact decimal-string multiplication and records the reporting currency, valuation timestamp, quote timestamp, source, confidence when supplied, and calculation version.
-- A missing price, currency mismatch, invalid provenance, or quote timestamp later than the requested valuation time produces an explicit unavailable result. No currency conversion or stale-price tolerance is invented.
-- Realized PnL has a deterministic FIFO lot-matching primitive. Events are ordered by timestamp and explicit sequence, lots are matched only within the same asset and currency, and proceeds/fees are allocated proportionally with 18-decimal precision. Insufficient acquisition history is returned as an incomplete result, never treated as zero basis.
-- Internal transfers are excluded from operating income/expense totals. Unclassified events require review rather than being assigned a financial meaning.
-- Transfer matching returns suggestions only, requiring same workspace, different wallets, network, asset, exact quantity and a caller-supplied time window. It does not confirm the match or alter accounting totals.
-- Stable network/transaction/event-index keys are available for idempotent event ingestion. Records without a transaction identity remain without a key rather than receiving a fabricated one.
+- **Spot valuation:** quantity × price using decimal-string arithmetic. The
+  result carries currency, valuation time, quote observation time, source,
+  confidence when available, and calculation version. Invalid, future-dated,
+  mismatched, or missing inputs produce an unavailable result.
+- **Reporting-currency conversion:** USD source values are multiplied by a
+  Frankfurter reference rate for display. The source amount and denomination
+  are preserved. Rates are daily reference data, not an executable FX price.
+- **Portfolio snapshot:** latest imported balance snapshot per active wallet;
+  valued holdings are summed while unpriced holdings, missing wallet imports,
+  and incomplete coverage remain visible.
+- **FIFO lot matching primitive:** events are ordered by timestamp and explicit
+  sequence; only same-asset/same-currency lots are matched. Incomplete
+  acquisition history remains incomplete rather than assuming zero basis.
+- **Transfer candidate matching:** requires workspace, network, asset,
+  quantity, direction, different wallets, and a bounded time window. A
+  candidate is not an approved transfer.
+- **Operating flow treatment:** internal transfers are excluded from
+  income/expense totals; unknown classifications require review.
 
-## Current calculation policy and limits
+## Provider-reported measures
 
-FIFO is the initial Moneta cost-basis policy; it is a product default, not tax or accounting advice, and may not meet a user's jurisdictional requirements. Acquisition `totalCost` must already include acquisition fees. Disposal fees reduce proceeds. Rewards, airdrops, liquidity events, NFTs and unknown classifications do not receive invented cost basis or financial treatment; they require explicit classification and supporting data. Portfolio snapshots now aggregate valued holdings and preserve partial states when one or more prices are unavailable. Full realised/unrealised statement persistence still depends on wallet event ingestion.
+CoinGecko wallet PnL is stored/displayed as provider-reported data. Its
+methodology is not interchangeable with Moneta's FIFO calculation and it must
+not be described as Moneta-calculated or audited PnL. Provider prices and
+wallet values do not prove executable liquidity or ownership.
 
-The calculation primitives are pure and reproducible. Workspace migrations now persist alerts, investigations, report snapshots, audit records and usage metadata under RLS; raw transaction/lot persistence and a live background ingestion worker remain deployment work. Database execution should be validated with the included Supabase SQL tests in the target project.
+## Policies and assumptions
 
-CoinGecko wallet PnL is exposed only as `provider_reported` with CoinGecko provenance. It is not labelled or treated as Moneta-calculated PnL and must not be used to produce Moneta financial statements.
+- FIFO is an initial Moneta cost-basis policy, not tax advice and not
+  necessarily appropriate in every jurisdiction.
+- Acquisition `totalCost` must include acquisition fees for the FIFO primitive;
+  disposal fees reduce proceeds.
+- Rewards, airdrops, liquidity events, NFTs, spam tokens, and unknown event
+  types do not receive invented cost basis or financial treatment.
+- A reporting-currency conversion is not a realized FX gain/loss and does not
+  change the original source amount.
+- Missing, stale, conflicting, or out-of-coverage evidence is never silently
+  treated as zero.
+
+## Persisted workflow boundary
+
+Wallet imports persist snapshots and financial events with provider evidence
+and coverage metadata. Classification reviews and report snapshots persist
+separately. This does not yet create a complete transaction ledger or
+historical balance series for every wallet and asset type. Imported-value
+snapshots must not be used to claim complete historical net worth or
+capital-flow-adjusted performance.
+
+See [Valuation methodology](./VALUATION_METHODOLOGY.md),
+[Evidence and provenance](./EVIDENCE_AND_PROVENANCE.md),
+[Reconciliation rules](./RECONCILIATION_RULES.md), and
+[Known limitations](./KNOWN_LIMITATIONS.md).

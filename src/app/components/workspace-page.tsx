@@ -12,6 +12,7 @@ import ReportsPanel from "./reports-panel";
 import AlertsPanel from "./alerts-panel";
 import UsagePanel from "./usage-panel";
 import TeamPanel from "./team-panel";
+import IntelligencePanel from "./intelligence-panel";
 
 export type WalletSummary = {
   id: string;
@@ -177,6 +178,9 @@ export default function WorkspacePage({
       )}
     </div>
   );
+
+  if (page === "Overview" && workspace)
+    return <IntelligencePanel workspaceId={workspace.id} mode={mode} />;
 
   if ((portfolioPage || activityPage || page === "Reconciliation") && workspace)
     return (

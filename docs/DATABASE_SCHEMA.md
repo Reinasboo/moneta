@@ -1,31 +1,63 @@
 # Database schema
 
-## Platform foundation migration
+Supabase Postgres is the system of persistence for Moneta's user, workspace,
+wallet, and review records. `supabase/migrations` is the authoritative schema
+history; this summary is an index, not a substitute for reading migration SQL
+or checking the deployed project.
 
-`supabase/migrations/20261209120000_platform_foundation.sql` establishes the initial workspace boundary:
+## Migration domains
 
-- `profiles`: private user preferences and display name, keyed to `auth.users`; `/account` provides self-service display-name editing.
-- `workspaces`: Personal or Business workspace and reporting currency.
-- `workspace_members`: one owner and role-bearing memberships.
-- `organizations`: Business workspace legal and business metadata; owners and admins can edit these fields in workspace settings.
-- `wallets`: read-only address registry, scoped by workspace, network and address.
-- `audit_logs`: append-only wallet change history.
+| Migration | Domain |
+| --- | --- |
+| `20261209120000_platform_foundation.sql` | Profiles, workspaces, members, organizations, wallets, audit logs, workspace creation |
+| `20261209130000_privy_auth_bridge.sql` | Privy subject-to-internal-UUID mapping and provisioning |
+| `20261209140000_intelligence_workflows.sql` | Watchlists, alerts/events, investigations, report snapshots, usage records, invitations |
+| `20261209150000_ai_workspace.sql` | AI preferences and workspace memories |
+| `20261209160000_ai_conversations.sql` | Conversations and messages |
+| `20261209170000_telegram_bridge.sql` | Telegram link tokens and connections |
+| `20261209180000_wallet_ingestion.sql` | Ingestion jobs, wallet snapshots, financial events, classification reviews |
+| `20261209190000_market_delivery.sql` | Market updates, live-stream leases, scheduled wallet refresh support |
+| `20261209200000_latest_snapshot_view.sql` | Latest wallet snapshots with caller-preserving RLS |
+| `20261209210000_team_access.sql` | Atomic invitation acceptance and protected role changes |
 
-`create_workspace` creates the workspace, its owner membership and (for Business) its organisation record atomically. Direct inserts into workspaces and memberships are not granted to client roles.
+On 9 December 2026, all ten migrations through `20261209210000_team_access.sql` were applied to the linked production project. Rollback-only SQL checks verified provisioning, import deduplication, classification review history and cross-workspace access denial. Recheck remote history for each subsequent release.
 
-Wallet registry records do not imply that balances, transaction history or ownership have been verified. Ingestion, normalized assets, balances, financial events, transfers, prices and reports are later migrations.
+## Data invariants
 
-## Invariants
+- Workspace-owned records carry `workspace_id`; RLS policies and membership
+  checks enforce workspace isolation.
+- Wallets are public-address registry records. Registration is not proof of
+  ownership or complete wallet history.
+- Provider snapshots retain observation time, provider PnL (when available),
+  and coverage metadata.
+- Imported events retain source identifiers and evidence. Classification
+  reviews are separate human decisions.
+- Reporting currency is an uppercase three-letter `base_currency` on the
+  workspace. Provider wallet values remain in their source denomination.
+- Ordinary authenticated clients cannot use the service-role key or bypass
+  RLS.
+- Audit and financial records have stricter write paths than ordinary
+  workspace reads; inspect the migration's policies before adding a new write.
 
-- Every workspace-owned record carries a non-null `workspace_id`.
-- The same address can be registered in distinct workspaces; it is unique only within one workspace and network.
-- Workspace membership is required by RLS before reading workspace records.
-- `base_currency` is a three-letter uppercase code.
-- Wallets are archived through status rather than deleted by ordinary authenticated clients.
-- Normal users cannot modify or delete audit rows.
+## Security review checklist for schema changes
+
+1. Add `workspace_id` to every workspace-owned record and constrain foreign
+   keys to the correct workspace where practical.
+2. Enable RLS and write explicit policies for each operation.
+3. Keep `SECURITY DEFINER` functions narrowly scoped with a fixed/empty search
+   path and explicit grants.
+4. Ensure clients cannot set actor, membership, review, or audit fields they
+   are not authorized to control.
+5. Add cross-workspace read/write and role-specific tests.
+6. Document data retention, provenance, migration order, and rollback risks.
 
 ## Applying and testing
 
-Apply migrations with the Supabase CLI or the Supabase SQL editor. The pgTAP test in `supabase/tests/workspace_isolation.test.sql` exercises profile creation, wallet archival/auditing, workspace ownership and cross-workspace read/write isolation. Run it against a configured local Supabase stack with `supabase test db`.
+For local development, use `supabase start`, `supabase db reset`, and
+`supabase test db`. Before a hosted migration, inspect local and remote
+migration history, review SQL/RLS, back up data, and obtain release approval.
+`supabase db push` is a database write, not a harmless verification step.
 
-The migration has not yet been applied to a Supabase project in this workspace; there are no Supabase URL or publishable-key values configured here.
+See [Workspace permissions](./WORKSPACE_PERMISSIONS.md),
+[Security model](./SECURITY_MODEL.md), and
+[Operations](./OPERATIONS.md).

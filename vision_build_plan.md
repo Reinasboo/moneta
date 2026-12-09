@@ -1,5 +1,12 @@
 MONETA
 Product vision, system architecture and complete build plan
+STATUS: This is an aspirational product and phased build plan, not a current
+feature inventory or release commitment. Some phases and requirements have
+been implemented, some are partial, and some remain planned. See
+docs/PRODUCT_REQUIREMENTS.md, docs/COINGECKO_CAPABILITY_MATRIX.md, and
+docs/KNOWN_LIMITATIONS.md for repository capability boundaries. Verify the
+deployment and migration state with docs/OPERATIONS.md before relying on any
+feature in production.
 MONETA
 Onchain Financial Intelligence
 Understand your money. Understand your markets. Understand your financial position.

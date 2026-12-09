@@ -60,7 +60,5 @@ format does not meet Supabase's custom OIDC claim/discovery requirements. Do
 not use the Supabase JWT signing secret to translate tokens. The Moneta bridge
 uses its own P-256 key and publishes only its public key through JWKS.
 
-The production issuer and JWKS endpoints are configured, the six schema migrations
-are applied, and the production issuer is registered in the linked Supabase project.
-Signed user tokens were verified against the production Data API. A rollback-only
-provisioning check verified owner membership and cross-user workspace isolation.
+On 9 December 2026, all ten migrations through `20261209210000_team_access.sql` were applied to the linked production project. Rollback-only SQL checks verified provisioning, import deduplication, classification review history and cross-workspace access denial. Recheck remote history for each subsequent release.
+

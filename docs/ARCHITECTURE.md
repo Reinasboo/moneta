@@ -1,34 +1,100 @@
 # Architecture
 
-Moneta is a Next.js modular monolith. Public market data is served through a server route; Privy authenticates end users, while Supabase Postgres and its Data API provide workspace persistence and RLS.
+Moneta is a Next.js modular monolith. Route handlers centralize provider access
+and authorization; Supabase Postgres stores workspace-scoped records under
+row-level security (RLS). This document describes the repository architecture.
+Deployment parity must be verified separately.
 
-## Current request flows
+## System overview
+
+```text
+Browser
+  ├─ Privy sign-in
+  └─ Supabase publishable key + short-lived Moneta JWT
+         │
+         ▼
+Next.js pages and API routes
+  ├─ Public market APIs ───────── CoinGecko REST
+  ├─ Authenticated wallet/import APIs ─ CoinGecko + optional Helius
+  ├─ Historical/current FX ────── Frankfurter
+  ├─ AI, report, team, alert, and finance workflows
+  └─ Supabase Postgres / Data API / RLS
+```
+
+## Request flows
 
 ### Public market data
 
-`src/app/page.tsx` -> `GET /api/markets` and `GET /api/global`; `GET /api/search` serves discovery; `GET /api/categories` serves market categories; `GET /api/history/{coinId}` serves historical prices -> `src/lib/coingecko.ts` -> CoinGecko market, global, search, categories and market-chart endpoints
+`/api/markets`, `/api/global`, `/api/search`, `/api/categories`, and
+`/api/history/[coinId]` validate and normalize market data through the shared
+CoinGecko library. Market responses are separate from workspace wallet data.
+Historical charts can be converted to the reporting currency with historical
+Frankfurter reference rates. Optional `/api/market-stream` access is
+authenticated, bounded, and requires the relevant CoinGecko streaming access.
 
-The CoinGecko key is read only by the server integration. Market responses are normalized and cached; invalid provider responses and upstream errors remain visible as service errors.
+### Identity and workspace reads
 
-### Authentication and workspace data
+Privy authenticates end users. `POST /api/auth/supabase-token` validates the
+Privy token with Privy's public app JWKS, maps its identity to Moneta's internal
+UUID, then issues a short-lived ES256 token. Supabase validates that token
+through Moneta's public OIDC discovery and JWKS endpoints. Browser queries use
+the publishable key and rely on `auth.uid()`-based RLS.
 
-`/auth` uses the Privy React SDK. The browser sends the Privy access token to `POST /api/auth/supabase-token`; the server verifies it against Privy's public JWKS and provisions a stable internal UUID for the Privy subject. Moneta exchanges that identity for a five-minute ES256 JWT with a UUID `sub` and the `authenticated` role. The app publishes OIDC discovery and JWKS endpoints at the configured issuer so Supabase can validate this token.
+The Supabase service-role key is server-only. It is used by narrowly scoped
+server workflows such as identity provisioning and background imports, not
+ordinary browser queries.
 
-`/workspaces`, `/workspaces/[id]`, and `/account` use the Supabase publishable-key client with the short-lived Moneta JWT supplied through the client `accessToken` callback. Existing `auth.uid()`-based Postgres RLS continues to scope requests to the internal UUID identity and workspace membership. Workspace creation goes through the atomic `create_workspace` database function. The server-only service-role key is restricted to identity provisioning; the wallet API validates the Moneta token and resolves the requested wallet through RLS before calling CoinGecko.
+### Wallet import and financial records
 
-### Database
+The wallet registry stores public addresses and labels; it does not prove
+ownership. An authorized import enqueues work in `ingestion_jobs`. A bounded
+worker reads supported CoinGecko balances, trades, transfers, and provider PnL,
+may add native activity through optional Helius, then persists
+`wallet_snapshots`, `financial_events`, coverage, and job status.
 
-Supabase migration files are under `supabase/migrations`. Workspace and wallet ownership are explicit in the schema; wallet addresses are registry records only and are not treated as verified holdings.
+Finance summaries use the latest snapshot per active wallet and expose
+partial/missing coverage. Review actions record classification decisions with
+reasons. Reports store a source snapshot and method version; CSV/PDF downloads
+are generated from that snapshot. These features do not create a complete
+historical ledger or audited accounting statements.
 
-### Financial intelligence
+### Monitoring and delivery
 
-`src/lib/financial-intelligence.ts` contains pure, deterministic valuation, flow-treatment, event-idempotency and transfer-candidate primitives. It keeps missing prices explicit, retains timestamps and sources, and never turns a candidate transfer into a confirmed accounting event. These results are not persisted yet; PnL and financial statements remain unimplemented pending explicit accounting methodology decisions.
+Vercel Cron schedules wallet refreshes and market alert evaluation. Import
+workers use bounded retry behavior; market alerts persist deduplicated events.
+This is not a guaranteed push-notification service. A signed CoinGecko webhook
+route can accept configured provider events. Live market streaming has a
+bounded session and uses database leases to limit concurrent access.
 
-## Current boundaries
+### AI
 
-- The application has no ingestion worker or durable job queue.
-- Solana wallet balances, trades, token transfers, and provider-reported PnL are available on demand; data is not persisted or ingested in the background. Native SOL transfers are not included by the provider transfer endpoint.
-- CoinGecko market data is the only implemented provider family.
-- Business team invitations and role administration are not yet exposed in the UI.
-- The database migration and pgTAP suite require a local or hosted Supabase Postgres environment to run.
-- Supabase must be configured with the deployed Moneta custom OIDC issuer; see [Privy and Supabase auth setup](./PRIVY_SUPABASE_AUTH.md).
+AI routes authorize the workspace, apply server policy and configured model
+allow-lists, then retrieve permitted evidence. Models are not granted database
+credentials or provider secrets. The assistant is read-only and model
+availability/data-handling terms depend on the configured provider.
+
+## Persistence domains
+
+Migrations define profiles, workspaces, members, organizations, wallet
+registry/audit, Privy identity mappings, AI preferences/memory/conversations,
+Telegram links, alerts, investigations, reports, API usage, invitations,
+wallet-import jobs/snapshots/events/classification reviews, market webhook
+updates, and live-stream leases. See [Database schema](./DATABASE_SCHEMA.md).
+
+## Core trust boundaries
+
+- Provider credentials never enter the browser bundle.
+- Every private request must be scoped to an authenticated user and workspace.
+- RLS remains authoritative even when the UI hides or disables an action.
+- Provider data and user-reviewed classifications remain distinguishable.
+- Missing prices, stale results, partial coverage, and unavailable providers
+  must not be presented as complete or zero-valued data.
+- USD is the source denomination for CoinGecko wallet values; display
+  conversion does not rewrite provider evidence.
+
+## Deployment boundary
+
+On 9 December 2026, all ten migrations through `20261209210000_team_access.sql` were applied to the linked production project. Rollback-only SQL checks verified provisioning, import deduplication, classification review history and cross-workspace access denial. Recheck remote history for each subsequent release.
+
+See [Security model](./SECURITY_MODEL.md), [Operations](./OPERATIONS.md), and
+[Known limitations](./KNOWN_LIMITATIONS.md).
