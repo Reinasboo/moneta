@@ -3,10 +3,13 @@ import path from "node:path";
 
 const envPath = path.resolve(process.cwd(), ".env.local");
 const values = new Map<string, string>();
+for (const [key, value] of Object.entries(process.env)) {
+  if (value !== undefined) values.set(key, value);
+}
 if (fs.existsSync(envPath)) {
   for (const line of fs.readFileSync(envPath, "utf8").split(/\r?\n/)) {
     const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
-    if (match) values.set(match[1], match[2].replace(/^['"]|['"]$/g, ""));
+    if (match && !values.has(match[1])) values.set(match[1], match[2].replace(/^['"]|['"]$/g, ""));
   }
 }
 

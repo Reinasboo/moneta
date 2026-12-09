@@ -36,4 +36,6 @@ The Supabase service-role key is server-only and must be restricted to the ident
 
 ## Current deployment state
 
-No Supabase project or hosting target is configured in this workspace. The local Supabase CLI is available, but Docker and a reachable Postgres instance are not; database migrations and pgTAP tests have not been run here.
+The repository is connected to the `moneta` Vercel project (`https://moneta-sand-mu.vercel.app`) under the `reinasboo` account. The Supabase CLI is linked to the healthy production project `moneta` in `eu-west-1` (ref `pgjqvdaizxxyjnqdmpxs`).
+
+Before the first production release, set the environment variables in Vercel for Preview and Production, confirm the production `NEXT_PUBLIC_APP_URL` is HTTPS, then review and apply the migration history with `supabase db push`. Do not run a production migration from an unreviewed branch.
