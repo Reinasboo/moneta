@@ -13,6 +13,7 @@ import {
 import Icon from "./glyph";
 import PriceChart from "./price-chart";
 import ResearchWorkbench from "./research-workbench";
+import MarketBrief from "./market-brief";
 import IntelligencePanel from "./intelligence-panel";
 import { useEffect, useState } from "react";
 import type {
@@ -696,7 +697,8 @@ export default function Dashboard({
               className="market-explorer"
               aria-label="Cryptocurrency markets"
             >
-              <ResearchWorkbench />
+              <MarketBrief />
+              <details className="money-details"><summary>Advanced research tools</summary><ResearchWorkbench /></details>
               {reportingCurrency !== "USD" && fxRate.status === "error" && (
                 <p className="market-context-unavailable" role="status">
                   Local-currency values are unavailable: {fxRate.error}

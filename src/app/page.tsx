@@ -6,7 +6,7 @@ export default function Home() {
   return <main className={styles.landing}>
     <nav className={styles.nav} aria-label="Main navigation">
       <Link href="/" aria-label="Moneta home"><Logo /></Link>
-      <div><Link href="/auth">Sign in</Link><Link className="primary-button" href="/auth">Create account ↗</Link></div>
+      <div><Link href="/brief">Read the brief</Link><Link href="/auth">Sign in</Link><Link className="primary-button" href="/auth">Create account ↗</Link></div>
     </nav>
     <section className={styles.hero}>
       <div className={styles.copy}>
