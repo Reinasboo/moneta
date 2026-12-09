@@ -9,9 +9,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://127.0.0.1:3000"),
   applicationName: "Moneta",
   manifest: "/manifest.webmanifest",
-  title: "Moneta — Your wallets, in one place",
+  title: "Moneta — Participant outcomes beneath Solana market moves",
   description:
-    "Track your wallets, understand your transactions, and follow the market. For you and your business.",
+    "Examine observed Solana pool traders, entry cohorts, matched outcomes, and the limits of the available transaction sample.",
 };
 
 export default function RootLayout({

@@ -40,6 +40,33 @@ transaction ledger.
 - Unsupported networks, event types, tokens, NFTs, DeFi positions, and
   historical ranges must be disclosed rather than inferred.
 
+## Public participant-outcomes research
+
+The `/brief` research view is separate from authenticated wallet imports. For
+a selected trending Solana pool, it requests CoinGecko Onchain pool details,
+the newest 300 token trades across observed Solana pools, and token-wide hourly
+OHLCV history. Readers can load older cursor pages in sequential batches, up
+to a 30,000-record in-session processing cap. It groups the reported
+`tx_from_address` values as
+observed addresses; it does not claim that they represent distinct people or
+that a signer is the economic owner of a swap.
+
+The analysis identifies the pool's base token, classifies acquisition and
+disposal from the trade's token addresses, combines same-direction routed fills,
+and applies FIFO only to acquisitions and disposals observed for that address
+in the loaded token-wide sample. Conflicting transactions and same-second
+opposing flows are excluded. Remaining sample quantity is marked using a
+token-wide hourly candle completed by the selected time, with an identified
+selected-pool mark as fallback. A missing basis, mark, or source row remains
+visible as unknown or excluded.
+
+This is not a full launch history, wallet balance, or cross-pool PnL. Cursor
+progress is not persisted across reloads. Earlier acquisitions beyond loaded
+pages, other venues, transfers, fees, linked addresses, and unreturned history
+are not reconstructed. The UI labels cross-event comparisons incomplete until
+first observed acquisitions appear on both sides of the move. See
+[Participant outcomes methodology](./PARTICIPANT_OUTCOMES_METHODOLOGY.md).
+
 See [CoinGecko integration](./COINGECKO_INTEGRATION.md),
 [Evidence and provenance](./EVIDENCE_AND_PROVENANCE.md), and
 [Known limitations](./KNOWN_LIMITATIONS.md).

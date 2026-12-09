@@ -1,122 +1,104 @@
 # Moneta | judge guide
 
-**Track:** Analytics, Data & Media ? **Reviewed:** 9 December 2026
+**Track:** Analytics, Data & Media
+**Product direction:** Participant outcomes beneath Solana market moves
 
-[Submission brief and demo script](./HACKATHON_SUBMISSION.md) ? [Official track](https://superteam.fun/earn/listing/long-tail-analytics-data-and-media-with-coingecko-data/) ? [Live application](https://moneta-sand-mu.vercel.app)
+[Submission brief](./HACKATHON_SUBMISSION.md) ·
+[Methodology](./PARTICIPANT_OUTCOMES_METHODOLOGY.md) ·
+[Live application](https://moneta-sand-mu.vercel.app)
 
 ## The product in one sentence
 
-Moneta turns CoinGecko market context and read-only Solana wallet data into
-workspace-scoped financial records that people can inspect, classify, and
-export without giving the app custody of their funds.
+**Moneta shows what a market did to the observed addresses participating in
+it—not just what its price did.**
 
-## Why it exists
-
-Long-tail tokens and on-chain activity are difficult to understand when price
-discovery, wallet balances, activity history, and finance workflows live in
-separate tools. A raw token list does not answer practical questions: what is
-held, which wallet holds it, how current is the data, what activity is
-unclassified, or whether a reported value is complete.
-
-Moneta connects those steps. It uses CoinGecko market and Solana wallet data as
-evidence, preserves the provider and observation context, and makes data gaps
-visible instead of presenting a partial import as a complete financial
-picture.
-
-## Who it is for
-
-- **Individuals** who want a read-only view of their public Solana wallets,
-  holdings, activity, and relevant market context.
-- **Small finance teams** that need separate workspaces, wallet labels,
-  reviewable activity, reporting snapshots, and role-based access.
+A token can rise sharply while many observed entrants lose, hold an unknown
+basis, or retain exposure. Moneta reconstructs a bounded distribution of
+observed outcomes beneath the price chart and lets a reader inspect the
+transactions and calculations behind each result.
 
 ## Judge walkthrough
 
-Use an authenticated demo account and a public Solana address intended for
-testing. Never enter a seed phrase or private key.
+1. **Open Participant Outcomes** at `/brief` or the Markets workspace. Explain
+   that the prototype begins with CoinGecko's trending Solana pool sample.
+2. **Choose a pool.** Point out its base-token identity, provider mark, and the
+   bounded recent swap sample.
+3. **Move the timeline.** Compare earlier, middle, and later first-observed
+   acquisition cohorts; then filter holders, exits, unresolved basis, or
+   smaller/larger observed positions.
+4. **Inspect an address.** Open its public transaction evidence and compare the
+   displayed swaps with FIFO-matched realized P&amp;L, remaining sample exposure,
+   and combined outcome.
+5. **Read the coverage statement.** Show the trade count and window, excluded
+   rows, unknown-basis handling, hourly mark timestamp, and the limitation that
+   an address is not a person.
 
-1. **Start at Overview.** Show the CoinGecko market snapshot and explain that
-   market quotes and wallet valuations have separate sources and freshness.
-2. **Open Markets or Research.** Search for an asset, inspect market data, and
-   open its historical price chart. The workspace reporting currency is a
-   display conversion; percentage changes remain USD-denominated.
-3. **Open the wallet directory.** Add or select a public Solana address. The
-   wallet is a registry entry, not proof of ownership.
-4. **Import wallet data.** Queue an import and inspect its holdings and recent
-   provider-supported activity. Explain which fields were imported and what
-   the coverage status does not include.
-5. **Review activity.** Show the transaction category and the review workflow.
-   An internal transfer must not be inferred from equal amounts alone; matching
-   requires supporting wallet, asset, direction, and time evidence.
-6. **Create a report snapshot.** Download CSV or PDF and point out that it
-   preserves the snapshot's source data and coverage status.
-7. **Optional: show Alerts, Investigations, or Team.** Explain that alerts
-   require the configured scheduled monitor, investigations summarize the
-   available evidence rather than proving causality, and invitation tokens
-   must be delivered through an approved out-of-band channel.
+Do not present a statement such as “later participants became the exit
+liquidity” unless a measured dataset and method support that exact claim. A
+price chart alone cannot establish participant outcomes or causation.
 
-If a demo has no suitable live wallet data, use the public-market portions of
-the product and explain the missing integration/configuration. Do not seed
-fabricated balances or describe an empty state as a successful wallet import.
+## How to interpret the numbers
 
-## What is technically distinctive
-
-- **CoinGecko is a data source, not a decorative ticker.** Market discovery,
-  market context, price history, Solana wallet balances, supported recent
-  trades/transfers, and provider-reported wallet PnL feed product workflows.
-- **Coverage is explicit.** Imports record snapshots and coverage metadata;
-  supported windows and pagination do not imply a complete historical ledger.
-- **Evidence stays attached to the conclusion.** Wallet events retain provider
-  payload/evidence metadata, and financial snapshots identify their method and
-  completeness state.
-- **Financial calculations are separated from prose.** Decimal-string
-  operations and versioned methods are used where implemented. Unknown prices,
-  unsupported events, and partial imports are not silently converted to zero.
-- **No custody.** Moneta reads public addresses. It does not request signing
-  authority, private keys, or seed phrases.
-- **Workspace isolation.** Privy identity is bridged to a short-lived Moneta
-  token; Supabase RLS scopes persisted records to workspace membership.
-
-## How to interpret the product
-
-| The interface shows | What it means | What it does not mean |
+| Interface value | Meaning | Not evidence of |
 | --- | --- | --- |
-| CoinGecko market price | A provider quote observed/cached for the market route | An executable fill price or guaranteed liquidity |
-| Imported wallet value | Priced token values from the latest available wallet snapshot | Complete net worth, historical performance, or a full chain ledger |
-| Provider wallet PnL | A CoinGecko-reported measure with provider provenance | Moneta-calculated or audited accounting PnL |
-| Local-currency amount | A USD source amount converted with a Frankfurter daily reference rate | A real-time FX quote or transaction settlement amount |
-| Investigation finding | A reproducible summary of currently available evidence | Causation or proof beyond the cited source data |
-| Alert rule | A persisted threshold evaluated by the scheduled monitor | A guaranteed notification or real-time execution trigger |
+| Before / during / after move | First observed acquisition relative to the largest positive eligible hourly candle return | Entry before/after token launch or the time it began trending |
+| Matched realized P&amp;L | FIFO-matched proceeds less observed acquisition basis in the loaded token-wide sample | Full address or person's realized P&amp;L; it excludes fees and unobserved acquisitions |
+| Observed position | Sample buys remaining after matched sample sells, marked at a price available by the selected time | Actual on-chain wallet balance or saleable liquidity |
+| Median outcome | Median of combined outcomes with sufficient observed basis and mark | A complete outcome for every address; unknown values are excluded and counted |
+| Top-decile gain share | Share of positive matched realized gains belonging to the top 10% of observed winners | Concentration across all participants, pools, or venues |
 
-## Trust and safety boundaries
+The precise calculation, row filters, cohort definitions, and mark selection
+are documented in [Participant outcomes methodology](./PARTICIPANT_OUTCOMES_METHODOLOGY.md).
 
-- Privy handles user sign-in; Supabase stores workspace data and enforces RLS.
-- The browser receives no provider secret or service-role key.
-- A public wallet address can be queried without proving address ownership.
-- AI output is read-only and can fail independently of market and wallet
-  features. It must not be treated as financial, tax, or legal advice.
-- Provider availability, plan entitlements, wallet coverage, historical
-  completeness, and FX reference dates can change.
+## What makes the research useful
 
-## What is implemented versus what needs qualification
+- **The unit is participant experience.** It compares entry timing, realized
+  matched gains, and observed remaining exposure rather than treating a chart
+  as everyone's outcome.
+- **The evidence is inspectable.** The interface exposes public addresses and
+  transaction references instead of asking the reader to trust generated
+  narrative.
+- **Unknowns are part of the result.** Missing cost basis is not zero, and
+  missing historical marks do not become fabricated values.
+- **The method is explicit.** Cohort boundaries, FIFO matching, price timing,
+  sample size, and excluded records are visible.
 
-The repository includes routes and UI for wallet imports, finance summaries,
-review, reports, alerts, investigations, team invitations, market data, and
-bounded live market streaming. A code path is not by itself proof that a
-feature is enabled in the demo deployment. Some workflows depend on production
-environment variables, database migrations, CoinGecko entitlements, optional
-Helius configuration, and scheduled jobs.
+The long-term defensible work is the versioned, reproducible participant
+dataset and methodology. The current bounded sample is a first research slice,
+not proof that this full data asset already exists.
 
-Before a judging session, the operator should run the checklist in
-[Operations](./OPERATIONS.md), verify the deployment's migration level, and
-use the [capability matrix](./COINGECKO_CAPABILITY_MATRIX.md) for provider
-claims. Known boundaries are collected in [Known limitations](./KNOWN_LIMITATIONS.md).
+## Current implementation boundary
 
-## Hackathon framing
+The `/brief` route uses the selected pool to identify a token, then requests
+the newest 300 token trades across observed Solana pools and token-wide hourly
+OHLCV history. Readers can load older cursor pages in sequential batches, up
+to a 30,000-record in-session processing cap. Same-direction route fills are
+combined; ambiguous multi-direction transactions and same-second opposing
+flows are excluded.
+It groups transaction-origin addresses and does not infer a person or combine
+addresses. Prior acquisitions beyond the provider sample, transfers, fees,
+and complete launch history are not reconstructed. Cross-event comparisons
+remain incomplete until first observed acquisitions appear on both sides of
+the selected move. Pages are not persisted across reloads. Plan availability
+and production deployment must be checked before the demo.
 
-Moneta is built for the CoinGecko Solana Longtail Hackathon: its product focus
-is turning long-tail asset and wallet data into an understandable, reviewable
-workflow rather than merely showing a price. This guide describes Moneta's
-design intent and current implementation; it does not claim endorsement by
-CoinGecko or compliance with any judging criterion not published by the
-organizer.
+Moneta also contains Personal and Business wallet workspaces and finance
+workflows. They are platform capabilities, not the central differentiating
+claim for this research direction. Wallet-import data is separate from the
+public pool sample.
+
+## Trust and operator checklist
+
+- Verify production provider plan access for pool details, token trades, and
+  token hourly OHLCV.
+- Test `/api/research/outcomes` using a known valid pool and confirm token,
+  pool coverage, normalized event count, ambiguity exclusions, mark source,
+  price-event time, and transaction references.
+- Never describe a public transaction-origin address as a verified person.
+- Never share private workspace or wallet data in public research links.
+- Check the current deployment and migrations using
+  [Operations](./OPERATIONS.md) before the judging session.
+
+Moneta is built for the CoinGecko Solana Longtail Hackathon. This guide
+describes current code and its research intent; it does not claim CoinGecko
+endorsement or compliance with unpublished judging criteria.

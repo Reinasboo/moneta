@@ -26,6 +26,8 @@ distinguish implemented code from verified deployment.
   design principles, and non-goals.
 - [Product requirements](./PRODUCT_REQUIREMENTS.md) — current capabilities and
   their acceptance boundaries.
+- [Participant outcomes methodology](./PARTICIPANT_OUTCOMES_METHODOLOGY.md) —
+  cohort definitions, FIFO calculations, source fields, and sample limitations.
 - [Personal experience](./PERSONAL_EXPERIENCE.md) and
   [business experience](./BUSINESS_EXPERIENCE.md) — user tasks and workflow
   boundaries.

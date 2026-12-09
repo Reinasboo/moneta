@@ -36,12 +36,18 @@ route map is owned by `src/lib/navigation.ts`; page behavior is implemented in
 
 `/` opens the overview for the selected workspace. `/workspaces` selects or
 creates workspaces; `/workspaces/[id]` manages the selected workspace and
-wallet registry; `/account` manages account settings.
+wallet registry; `/account` manages account settings. The public `/brief` route
+is the participant-outcomes research view.
 
 ## What users can do
 
 - Inspect CoinGecko market data, search assets, view a historical chart, and
   (when configured) open a bounded authenticated live-price stream.
+- Choose a trending Solana pool, load older trade pages when needed, move
+  through the bounded sample, compare first-observed entry cohorts and
+  observed positions, and inspect public transaction evidence at `/brief` or
+  in Markets. Cross-event comparisons are marked incomplete until both sides
+  are represented.
 - Select a workspace reporting currency. Current USD market/wallet values use
   the latest Frankfurter reference rate; market history uses historical rates.
   CoinGecko percentage changes remain USD-denominated.
@@ -75,6 +81,8 @@ these behaviors when changing page composition.
 - Never display a USD amount with a local-currency symbol when FX is missing.
 - Identify provider-reported PnL as provider data, not Moneta accounting.
 - Avoid describing a public wallet as owned or verified.
+- Describe the public research participant key as an observed transaction
+  address, not a person; keep sample and historical-mark limitations visible.
 - Mark unavailable features as unavailable rather than rendering mock results.
 
 See [Judge guide](./HACKATHON_JUDGE_GUIDE.md) for a recommended walkthrough and

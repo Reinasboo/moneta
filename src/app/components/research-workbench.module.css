@@ -79,6 +79,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.asset {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.asset img {
+  flex: 0 0 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
 .panel th {
   text-transform: capitalize;
 }

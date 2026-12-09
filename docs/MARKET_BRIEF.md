@@ -1,21 +1,33 @@
-# The Moneta Brief and Liquidity Watch
+# Participant outcomes research
 
-The public `/brief` page turns current Solana trending-pool observations into short stories. Markets and Research show the same experience inside the workspace; technical endpoint tools remain available under Advanced research tools.
+The public `/brief` page and the Markets workspace now lead with a participant
+outcomes prototype. Readers choose a CoinGecko trending Solana pool to identify
+the token, move through cursor-paginated token-wide swap records, compare
+first-observed buyers before/during/after the largest eligible hourly price
+move, filter by observed position and size, sort addresses by outcome, and
+inspect public transaction and pool evidence.
 
-## Reading and investigating
+The underlying calculation and limitations are specified in
+[Participant outcomes methodology](./PARTICIPANT_OUTCOMES_METHODOLOGY.md).
+In brief, up to 30,000 provider trade records across observed pools can be
+loaded in controlled batches and normalized into address-time events;
+acquisitions and disposals are FIFO-matched within that bounded, in-session
+sample; remaining observed exposure is marked with a token-wide hourly close
+completed by the selected time or an identified selected-pool last-trade mark.
+Cross-event comparisons are incomplete until observed first acquisitions
+exist on both sides of the measured move. Ambiguous routed transactions,
+unknown basis, missing marks, and invalid provider records remain explicit.
 
-The brief presents three stories drawn from a bounded sample. Each story separates measured movement from interpretation, includes an observation timestamp and links to the provider's public chart. Liquidity Watch compares up to eight returned pools for the token, explains concentration within that sample and displays available daily closing prices. It does not imply exhaustive market coverage, executable liquidity or historical liquidity growth. Signed-in readers with a selected workspace see whether the token appears in their imported holdings; this context uses an authenticated request and never enters the shared URL.
+This view does not identify people, link addresses, infer that later buyers
+were exits for earlier participants, or provide complete realized P&amp;L.
+Public transaction references link to Solscan and pool context links to
+GeckoTerminal. No wallet holdings or private workspace details are placed in
+shared links.
 
-The text is generated deterministically from provider fields. Missing prices or liquidity remain unavailable. The current source does not establish why prices moved, and Moneta does not invent a causal explanation.
+## Status
 
-## Following and sharing
-
-Signed-in users can follow and unfollow a pool question. `followed_research` uses user-scoped RLS. Saved questions link back to fresh pool evidence. Follow currently means a saved research question that the user revisits; it does not send scheduled notifications or calculate a longitudinal change alert.
-
-Public story links include only a pool address. They retrieve current evidence rather than freezing an article. They never include wallet holdings, private labels or workspace records. Public chart links open GeckoTerminal.
-
-## Verification
-
-The test suite covers missing values and descriptive rather than invented causal text. A live provider check on 9 December 2026 produced eight stories with token identities and a successful token-pool comparison response. Production build and request access must be checked for each release.
-
-Further work includes historical liquidity observations, dated editions, saved exports and scheduled delivery. These are separate from the current public reading and saved-question workflows.
+The prototype is implemented in the repository and covered by deterministic
+unit tests. Provider plan access, data quality, historical range, and
+production deployment must be verified for the target environment before a
+demo or public finding. The prior story-and-liquidity reading remains available
+as market context, but it is no longer Moneta's product thesis.

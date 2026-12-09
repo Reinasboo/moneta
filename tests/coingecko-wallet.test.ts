@@ -110,11 +110,13 @@ test("wallet transfers preserve cursors and normalized direction", async () => {
   const originalApiKey = process.env.COINGECKO_API_KEY;
   const originalBaseUrl = process.env.COINGECKO_API_BASE_URL;
   let requestUrl = "";
+  let requestInit: RequestInit | undefined;
   process.env.COINGECKO_API_KEY = "wallet-test-secret";
   process.env.COINGECKO_API_BASE_URL =
     "https://pro-api.coingecko.com/api/v3";
-  globalThis.fetch = async (input) => {
+  globalThis.fetch = async (input, init) => {
     requestUrl = String(input);
+    requestInit = init;
     return Response.json(transferPayload);
   };
 
@@ -123,6 +125,7 @@ test("wallet transfers preserve cursors and normalized direction", async () => {
       walletAddress,
       "opaque-current-cursor",
       10,
+      60,
     );
     assert.equal(result.data[0].direction, "in");
     assert.equal(result.data[0].amount, "0.1");
@@ -131,6 +134,10 @@ test("wallet transfers preserve cursors and normalized direction", async () => {
     assert.match(url.pathname, /\/onchain\/networks\/solana\/wallets\//);
     assert.equal(url.searchParams.get("cursor"), "opaque-current-cursor");
     assert.equal(url.searchParams.get("per_page"), "10");
+    assert.deepEqual(
+      (requestInit as RequestInit & { next?: { revalidate: number } }).next,
+      { revalidate: 60 },
+    );
   } finally {
     globalThis.fetch = originalFetch;
     if (originalApiKey === undefined) delete process.env.COINGECKO_API_KEY;

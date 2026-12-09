@@ -21,6 +21,35 @@ relying on a claim.
 - NFTs, DeFi positions, liquidity positions, bridge activity, spam assets,
   and every transaction type are not guaranteed to be represented.
 
+## Participant-outcomes research
+
+- The research prototype uses a selected trending Solana pool to identify a
+  token, requests the newest 300 token trades across observed Solana pools,
+  and can load older cursor pages in sequential batches. The in-session
+  processor is capped at 30,000 provider records; pages and cursor progress
+  are not persisted across reloads. This is not a token-launch dataset,
+  persistent historical index, or all-venue ledger.
+- The participant key is a swap's transaction-origin address. It may be an
+  aggregator or other program-controlled address and does not establish a
+  unique person, buyer, or beneficial owner.
+- Entry groups compare first observed acquisitions with the largest positive
+  eligible hourly candle return. This is a reproducible move proxy, not a
+  token launch, trending-onset, or causal event. Cross-event comparisons are
+  labeled incomplete until first observed acquisitions are present on both
+  sides of the move; the UI can load older pages to seek pre-move activity.
+- Same-direction fills from one transaction are combined; signatures with
+  conflicting flow details and same-second opposing flows are excluded because
+  order cannot be established. FIFO basis includes only normalized
+  acquisitions in the loaded sample. Earlier trades outside the sample,
+  transfers, and fees are absent; sales without sample basis remain unknown.
+- Remaining sample quantity may differ from actual holdings. Historical marks
+  depend on up to 100 hourly token candles; a selected-pool last-trade mark is
+  an explicitly identified fallback. A missing eligible mark makes an open
+  position outcome unavailable.
+- “Matched realized P&L” and “observed outcome” are sample calculations, not
+  complete participant P&L, and should not be published without their coverage
+  and methodology.
+
 ## Financial interpretation
 
 - Latest wallet value is the sum of priced token values in each active wallet's

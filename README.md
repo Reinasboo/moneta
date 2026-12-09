@@ -1,16 +1,22 @@
 # Moneta
 
-**Understand your onchain finances.**
+**See what a market did to its participants.**
 
 Built for [Long Tail: A Solana Hackathon](https://superteam.fun/earn/hackathon/long-tail/) ? **Analytics, Data & Media**
 
 [Open Moneta](https://moneta-sand-mu.vercel.app) ? [Submission brief](docs/HACKATHON_SUBMISSION.md) ? [Documentation](docs/README.md)
 
-Moneta is a read-only financial intelligence workspace for individuals and
-small finance teams. It brings CoinGecko market context together with
-provider-supported Solana wallet data, then keeps the source, freshness, and
-coverage visible as users inspect holdings, review activity, and create
-reporting snapshots.
+Moneta reconstructs a bounded distribution of observed outcomes beneath
+Solana price charts. It groups transaction-origin addresses by first entry
+before, during, or after the largest measured hourly price gain in the
+available sample, compares FIFO-matched results and remaining exposure, and
+lets readers inspect transactions, pool sources, and calculations. Unknown
+basis and missing history stay visible; public addresses are not identified
+as people.
+
+The current participant-outcomes research slice is the core product direction.
+Personal and Business wallet workspaces remain platform capabilities, but are
+not the differentiating product thesis.
 
 Moneta is not a wallet, exchange, custodian, or investment adviser. It never
 asks for seed phrases or private keys and cannot sign or move funds.
@@ -25,6 +31,7 @@ asks for seed phrases or private keys and cannot sign or move funds.
 
 ## What is included
 
+- **Participant outcomes** — select a trending Solana pool to identify a token, load cursor-paginated trade history across observed pools, compare entry timing around a measured hourly price move, and inspect public transaction evidence. The in-session processor caps its sample at 30,000 provider records.
 - **Market intelligence** — CoinGecko asset discovery, market snapshots, historical charts, optional bounded live price streaming, and provider capability exploration.
 - **Solana wallet intelligence** — public-address registry, on-demand/background import, token-balance snapshots, supported activity, and explicit import coverage.
 - **Reviewable finance workflows** — local-currency presentation, activity classification review, workspace-scoped reports, alerts, investigations, and team invitations.
@@ -38,11 +45,11 @@ production-readiness claims.
 
 ## How CoinGecko API is used
 
-CoinGecko powers asset discovery, prices, historical charts and Solana token/pool research. Supported wallet APIs feed balance snapshots and activity imports. The research workbench exposes 65 registered capabilities across market, exchange, derivatives, onchain, RWA, NFT and treasury research. On 9 December 2026, 64 controlled requests succeeded; one top-trader sample returned 404. A separate WebSocket probe received a live price update. See the [capability matrix and evidence](docs/COINGECKO_CAPABILITY_MATRIX.md).
+CoinGecko supplies trending pool identity, cursor-paginated token trades across observed pools, token hourly marks, and broader market context. Readers can load older pages in controlled batches until pre-event acquisitions are observed, the provider has no further history, or the 30,000-record processing cap is reached. This is not a persistent backfill or complete chain indexer; loaded history is not retained across reloads. Supported wallet APIs continue to feed separate balance and activity workflows. See the [capability matrix and evidence](docs/COINGECKO_CAPABILITY_MATRIX.md) and [outcomes methodology](docs/PARTICIPANT_OUTCOMES_METHODOLOGY.md).
 
 ## How Solana is used
 
-Users add public Solana addresses to a workspace. Imports persist supported wallet balances and activity as source records, then calculate holdings and expose movements for review. Optional Helius indexing adds native SOL transfers and fees. Moneta reads chain data without signing transactions or taking custody.
+Public pool analysis groups observed Solana transaction-origin addresses and links their sampled swaps for inspection. It does not infer a person or complete holdings. Separately, users can add public Solana addresses to a workspace for supported wallet imports. Optional Helius indexing adds native SOL transfers and fees. Moneta reads chain data without signing transactions or taking custody.
 
 ## Work completed from 1 December onwards
 

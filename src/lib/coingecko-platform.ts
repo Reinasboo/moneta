@@ -363,6 +363,7 @@ export type CapabilityInput = {
   query?: string;
   page?: number;
   perPage?: number;
+  cursor?: string;
   days?: string;
   date?: string;
   category?: string;
@@ -397,12 +398,23 @@ export function platformRequest(id: string, input: CapabilityInput = {}) {
   }
   for (const [name, value, max] of [
     ["page", input.page, 1000],
-    ["per_page", input.perPage, 100],
+    ["per_page", input.perPage, id === "token-trades" ? 300 : 100],
   ] as const) {
     if (value !== undefined) {
       if (!Number.isSafeInteger(value) || value < 1 || value > max)
         throw new Error(`Invalid ${name}.`);
       query[name] = String(value);
+    }
+    if (input.cursor !== undefined) {
+      if (
+        id !== "token-trades" ||
+        typeof input.cursor !== "string" ||
+        input.cursor.length === 0 ||
+        input.cursor.length > 2048 ||
+        /[\u0000-\u001f\u007f]/.test(input.cursor)
+      )
+        throw new Error("Invalid token-trade cursor.");
+      query.cursor = input.cursor;
     }
   }
   if (input.days) {
@@ -444,6 +456,7 @@ export async function getPlatformCapability(
 export type ResearchRow = {
   id: string;
   name: string;
+  image?: string;
   values: Record<string, string | number | null>;
 };
 export function normalizeResearch(payload: unknown): ResearchRow[] {
@@ -497,6 +510,24 @@ export function normalizeResearch(payload: unknown): ResearchRow[] {
     if (row.item) row = record(row.item);
     const attrs = { ...row, ...record(row.attributes) };
     const values: ResearchRow["values"] = {};
+    const image = [
+      "thumb",
+      "small",
+      "image",
+      "image_url",
+      "thumbnail",
+      "thumbnail_url",
+      "large",
+    ]
+      .map((key) => attrs[key])
+      .find((value): value is string => {
+        if (typeof value !== "string") return false;
+        try {
+          return new URL(value).protocol === "https:";
+        } catch {
+          return false;
+        }
+      });
     function scalarFields(
       source: Record<string, unknown>,
       prefix = "",
@@ -504,7 +535,7 @@ export function normalizeResearch(payload: unknown): ResearchRow[] {
     ) {
       for (const [key, value] of Object.entries(source)) {
         if (
-          /image|url|description|links|tickers|attributes|relationships|contract_address|^id$|^name$|^type$/.test(
+          /image|url|description|links|tickers|attributes|relationships|contract_address|^thumb(?:nail)?$|^small$|^large$|^id$|^name$|^type$/.test(
             key,
           )
         )
@@ -537,6 +568,7 @@ export function normalizeResearch(payload: unknown): ResearchRow[] {
           attrs.address ??
           `Record ${index + 1}`,
       ),
+      ...(image ? { image } : {}),
       values,
     };
   });

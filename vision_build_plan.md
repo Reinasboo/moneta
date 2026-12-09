@@ -1,12 +1,34 @@
 MONETA
-Product vision, system architecture and complete build plan
-STATUS: This is an aspirational product and phased build plan, not a current
-feature inventory or release commitment. Some phases and requirements have
-been implemented, some are partial, and some remain planned. See
-docs/PRODUCT_REQUIREMENTS.md, docs/COINGECKO_CAPABILITY_MATRIX.md, and
-docs/KNOWN_LIMITATIONS.md for repository capability boundaries. Verify the
-deployment and migration state with docs/OPERATIONS.md before relying on any
-feature in production.
+CURRENT PRODUCT DIRECTION — 9 December 2026
+See what a market did to its participants.
+Moneta's research direction is to reconstruct the distribution of outcomes
+beneath Solana price charts from observed transaction records. The central
+experience compares first-observed entry cohorts, matched gains, and remaining
+sample exposure, while making source evidence, calculation, unknown basis, and
+coverage inspectable.
+The participant-outcomes implementation is an initial bounded prototype:
+choose a trending Solana pool to identify its token, load cursor-paginated
+token-wide provider trades across observed pools, and compare first-observed
+entry with the largest eligible hourly price move. The in-session processor
+caps its sample at 30,000 provider records; pages are not persistent. It
+handles routed and same-second ambiguity conservatively, but does not
+reconstruct a complete launch, all venues, wallet holdings, or people behind
+addresses. Production provider access and deployment remain separate
+verification steps.
+
+The finance workspace below is retained as historical architecture and
+platform context. It is not the current differentiating product thesis or a
+commitment to complete every listed Personal/Business capability. The active
+research milestones are: extend validated historical coverage; reconcile
+trades across pools and transfers; validate event cohorts against fuller
+history; publish reproducible evidence exports; then compare a user's own observed
+activity only under explicit authorization and ownership caveats.
+
+See docs/PRODUCT_VISION.md, docs/PARTICIPANT_OUTCOMES_METHODOLOGY.md,
+docs/PRODUCT_REQUIREMENTS.md, and docs/KNOWN_LIMITATIONS.md for the current
+direction and implemented boundary. Check docs/OPERATIONS.md for deployment
+verification.
+LEGACY PLATFORM VISION AND ARCHITECTURE
 MONETA
 Onchain Financial Intelligence
 Understand your money. Understand your markets. Understand your financial position.

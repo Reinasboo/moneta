@@ -9,6 +9,7 @@ were observed, and whether the available data is complete.
 | Evidence | Source | Important caveat |
 | --- | --- | --- |
 | Market prices, global context, search, history | CoinGecko | Provider quote; not an executable price or guaranteed liquidity |
+| Public token trades and hourly market marks | CoinGecko Onchain | Cursor-paginated, user-loaded sample capped at 30,000 in-session records across observed Solana pools; pages are not persisted; transaction-origin addresses are not verified people or owners |
 | Wallet balances, supported trades/transfers, provider PnL | CoinGecko wallet endpoints | Provider-supported coverage only; PnL remains provider-reported |
 | Optional native Solana activity | Helius | Optional provider; absence/failure leaves native activity coverage incomplete |
 | FX conversion | Frankfurter | Daily reference rate; source USD value remains unchanged |
@@ -23,6 +24,8 @@ Where applicable, show or retain:
 - provider observation time and Moneta retrieval time;
 - asset identifier, network, amount, and currency;
 - import coverage, requested window/page, and missing providers;
+- participant cohort boundary, sampled pool, included/excluded trades, and any
+  unresolved acquisition basis or unavailable historical mark;
 - calculation/methodology version and its input evidence;
 - whether the value is provider-reported, calculated, user-reviewed, or
   converted for display;
@@ -52,6 +55,11 @@ Investigations store the question, findings, evidence manifest, calculations,
 and limitations. An investigation can state that market context was retrieved;
 it must not imply that the market caused a wallet change without supporting
 evidence.
+
+Participant-outcomes results are a separate public-market calculation. Their
+sample-matched FIFO results must not be conflated with imported wallet PnL or a
+person's complete financial outcome. See
+[Participant outcomes methodology](./PARTICIPANT_OUTCOMES_METHODOLOGY.md).
 
 ## AI answer discipline
 

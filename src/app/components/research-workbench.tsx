@@ -218,7 +218,19 @@ export default function ResearchWorkbench() {
               {visible.map((row, index) => (
                 <tr key={`${row.id}:${index}`}>
                   <td>
-                    <strong>{row.name}</strong>
+                    <span className={styles.asset}>
+                      {row.image && (
+                        <img
+                          src={row.image}
+                          alt=""
+                          width={28}
+                          height={28}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      )}
+                      <strong>{row.name}</strong>
+                    </span>
                     <small className={styles.identifier}>{row.id}</small>
                   </td>
                   {columns.map((key) => (

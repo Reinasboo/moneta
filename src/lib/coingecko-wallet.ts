@@ -430,8 +430,16 @@ async function getWalletMovements(
   kind: "trades" | "transfers",
   cursor: string | null,
   perPage: number,
+  cacheSeconds = 0,
 ): Promise<{ records: unknown[]; nextCursor: string | null }> {
   validateWalletRequest(address, 1, perPage);
+  if (
+    !Number.isSafeInteger(cacheSeconds) ||
+    cacheSeconds < 0 ||
+    cacheSeconds > 3600
+  ) {
+    throw new Error("Wallet movement cache duration is invalid.");
+  }
   if (cursor !== null && (!cursor.trim() || cursor.length > 2048)) {
     throw new Error("Wallet pagination cursor is invalid.");
   }
@@ -439,10 +447,14 @@ async function getWalletMovements(
   const endpoint =
     `/onchain/networks/${walletNetwork}/wallets/` +
     `${encodeURIComponent(address)}/${kind}`;
-  const payload = await requestCoinGeckoJson(endpoint, {
-    per_page: String(perPage),
-    ...(cursor ? { cursor } : {}),
-  });
+  const payload = await requestCoinGeckoJson(
+    endpoint,
+    {
+      per_page: String(perPage),
+      ...(cursor ? { cursor } : {}),
+    },
+    cacheSeconds,
+  );
   if (!isRecord(payload) || !Array.isArray(payload.data)) return failShape();
   return {
     records: payload.data,
@@ -470,8 +482,15 @@ export async function getWalletTransfers(
   address: string,
   cursor: string | null,
   perPage = 50,
+  cacheSeconds = 0,
 ): Promise<WalletPage<WalletTransfer>> {
-  const result = await getWalletMovements(address, "transfers", cursor, perPage);
+  const result = await getWalletMovements(
+    address,
+    "transfers",
+    cursor,
+    perPage,
+    cacheSeconds,
+  );
   return {
     walletAddress: address,
     network: walletNetwork,

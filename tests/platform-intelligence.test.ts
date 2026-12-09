@@ -9,10 +9,21 @@ import {normalizeHeliusActivity} from '../src/lib/helius-activity';
 import {verifyCoinGeckoWebhook} from '../src/lib/coingecko-webhook';
 import {createHmac} from 'node:crypto';
 
-test('research uses documented RWA, treasury and holder paths',()=>{
+test('research uses documented market, holder and token-trade paths',()=>{
  assert.equal(platformRequest('rwa').endpoint,'/rwas/markets');
  assert.equal(platformRequest('public-treasuries',{assetId:'bitcoin'}).endpoint,'/companies/public_treasury/bitcoin');
  assert.equal(platformRequest('holders',{address:'TokenAddress'}).endpoint,'/onchain/networks/solana/tokens/TokenAddress/top_holders');
+ const trades=platformRequest('pool-trades',{network:'solana',address:'PoolAddress',perPage:100});
+ assert.equal(trades.endpoint,'/onchain/networks/solana/pools/PoolAddress/trades');
+ assert.equal(trades.query.per_page,'100');
+ assert.equal(platformRequest('pool-ohlcv',{network:'solana',address:'PoolAddress',timeframe:'hour'}).endpoint,'/onchain/networks/solana/pools/PoolAddress/ohlcv/hour');
+ assert.equal(platformRequest('token-trades',{network:'solana',address:'TokenAddress'}).endpoint,'/onchain/networks/solana/tokens/TokenAddress/trades');
+ assert.equal(platformRequest('token-trades',{network:'solana',address:'TokenAddress',perPage:300}).query.per_page,'300');
+ assert.equal(platformRequest('token-trades',{network:'solana',address:'TokenAddress',cursor:'opaque-cursor'}).query.cursor,'opaque-cursor');
+ assert.equal(platformRequest('token-ohlcv',{network:'solana',address:'TokenAddress',timeframe:'hour'}).endpoint,'/onchain/networks/solana/tokens/TokenAddress/ohlcv/hour');
+ assert.throws(()=>platformRequest('token-trades',{network:'solana',address:'TokenAddress',perPage:301}));
+ assert.throws(()=>platformRequest('token-trades',{network:'solana',address:'TokenAddress',cursor:'\ninvalid'}));
+ assert.throws(()=>platformRequest('token-ohlcv',{network:'solana',address:'TokenAddress',cursor:'opaque-cursor'}));
  assert.throws(()=>platformRequest('coin-details',{assetId:'../key'}));
  assert.throws(()=>platformRequest('coin-markets',{perPage:NaN}));
  assert.throws(()=>platformRequest('coin-search',{query:''}));
@@ -20,6 +31,10 @@ test('research uses documented RWA, treasury and holder paths',()=>{
 test('research unwraps JSON API attributes and trending records',()=>{
  assert.equal(normalizeResearch({data:[{id:'solana_pool',attributes:{name:'SOL / USDC',reserve_in_usd:'12345',volume_usd:{h24:'100'}}}]})[0].values['volume usd · h24'],'100');
  assert.equal(normalizeResearch({coins:[{item:{id:'solana',name:'Solana',market_cap_rank:5}}]})[0].id,'solana');
+ const trending=normalizeResearch({coins:[{item:{id:'solana',name:'Solana',thumb:'https://assets.example/solana.png',small:'https://assets.example/solana-small.png',market_cap_rank:5}}]})[0];
+ assert.equal(trending.image,'https://assets.example/solana.png');
+ assert.equal(trending.values.thumb,undefined);
+ assert.equal(normalizeResearch({coins:[{item:{id:'unsafe',name:'Unsafe',thumb:'http://assets.example/token.png'}}]})[0].image,undefined);
 });
 test('only evidence of both owned addresses makes an internal transfer',()=>{
  const transfer={id:'tx:0',transactionHash:'tx',blockTimestamp:'2026-12-09T00:00:00Z',direction:'out',tokenAddress:'USDC',amount:'2000',fromAddress:'treasury',toAddress:'operations'} as WalletTransfer;
