@@ -12,7 +12,7 @@ export async function getWorkspaceIntelligence(
   workspaceId: string,
 ) {
   const finance = await getWorkspaceFinance(db, workspaceId);
-  const [historyResult, labelsResult] = await Promise.all([
+  const [historyResult, labelsResult, jobsResult] = await Promise.all([
     db
       .from("wallet_snapshots")
       .select("wallet_id,observed_at,balances,coverage")
@@ -24,8 +24,16 @@ export async function getWorkspaceIntelligence(
       .select("address,label,purpose")
       .eq("workspace_id", workspaceId)
       .limit(200),
+    db.from("ingestion_jobs").select("id,wallet_id,status,error,created_at,completed_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(50),
   ]);
-  if (historyResult.error || labelsResult.error) throw new Error("Intelligence records could not be loaded.");
+  if (historyResult.error || labelsResult.error || jobsResult.error) throw new Error("Intelligence records could not be loaded.");
+  const seenWallets = new Set<string>();
+  const jobs = (jobsResult.data ?? []).filter((job) => {
+    if (seenWallets.has(job.wallet_id) || !finance.wallets.some((wallet) => wallet.id === job.wallet_id)) return false;
+    seenWallets.add(job.wallet_id);
+    return true;
+  });
+  const pendingImports = jobs.filter((job) => ["queued", "running"].includes(job.status));
   const history = historyResult.data ?? [];
   const labels = labelsResult.data ?? [];
   const currentByWallet = new Map(finance.snapshots.map((item) => [item.walletId, item]));
@@ -74,7 +82,15 @@ export async function getWorkspaceIntelligence(
       ...(finance.missingWallets.length ? [{ kind: "import", title: "Wallets waiting for their first import", detail: finance.missingWallets.join(", ") }] : []),
       ...(stale ? [{ kind: "freshness", title: "Some balances are more than a day old", detail: finance.staleWallets.join(", ") }] : []),
       ...(unresolved ? [{ kind: "review", title: "Movements need a classification", detail: `${unresolved} unclassified event${unresolved === 1 ? "" : "s"}` }] : []),
-      ...(concentration[0]?.share > 0.5 ? [{ kind: "exposure", title: `${concentration[0].asset} is your largest exposure`, detail: `${Math.round(concentration[0].share * 100)}% of priced holdings` }] : []),
+      ...(concentration[0]?.share > 0.5 ? [{ kind: "exposure", title: `${concentration[0].label} is your largest exposure`, detail: `${Math.round(concentration[0].share * 100)}% of priced holdings` }] : []),
+    ],
+    imports: { pending: pendingImports.length, failed: jobs.filter((job) => job.status === "failed").length, latestStatus: jobs[0]?.status ?? null },
+    actions: [
+      ...(pendingImports.length ? [{ kind: "import", title: "Your wallet import is processing", detail: "Balances and activity will appear here automatically.", label: "View wallets", href: `/workspaces/${workspaceId}` }] : []),
+      ...(finance.missingWallets.length && !pendingImports.length ? [{ kind: "import", title: "Finish importing your wallets", detail: "Some wallets do not have an imported snapshot yet.", label: "Import wallets", href: `/workspaces/${workspaceId}` }] : []),
+      ...(unresolved ? [{ kind: "review", title: `Review ${unresolved} unclassified movements`, detail: "Identify payments, income and transfers so your financial records make sense.", label: "Review activity", href: `/${finance.workspace.type}/${finance.workspace.type === "business" ? "transactions" : "activity"}` }] : []),
+      ...(concentration[0] ? [{ kind: "research", title: `Understand your ${concentration[0].label} exposure`, detail: `${Math.round(concentration[0].share * 100)}% of your priced holdings is in this asset.`, label: "Open portfolio", href: `/${finance.workspace.type}/${finance.workspace.type === "business" ? "treasury" : "portfolio"}` }] : []),
+      ...(finance.snapshots.length ? [{ kind: "report", title: "Save your starting financial position", detail: "Create a dated report of the holdings and activity you have imported.", label: "Create a report", href: `/${finance.workspace.type}/reports` }] : []),
     ],
     scenarios: [10, 20, 30].map((shock) => ({ shock, valueUsd: finance.totalValueUsd === null ? null : closing * (1 - shock / 100), deltaUsd: finance.totalValueUsd === null ? null : -(closing * shock / 100) })),
     researchQueue: concentration.slice(0, 5).map((item) => ({ asset: item.asset, prompts: ["What changed in its market?", "Where is the available liquidity?", "Who is holding or trading it?"] })),

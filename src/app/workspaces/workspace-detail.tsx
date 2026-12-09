@@ -14,6 +14,7 @@ import {
 } from "@/lib/currency-format";
 import { assertSupportedCurrency, useFxRate } from "@/lib/fx-client";
 import CurrencyPicker from "../components/currency-picker";
+import IntelligencePanel from "../components/intelligence-panel";
 import type {
   WalletBalanceSnapshot,
   WalletTrade,
@@ -487,12 +488,15 @@ export default function WorkspaceDetail({
       setWallets(records);
       form.reset();
       const added = records.find((wallet) => wallet.address === address);
-      if (added)
-        await fetchWithMonetaAuth(auth.getSupabaseAccessToken, "/api/imports", {
+      if (added) {
+        const importResponse = await fetchWithMonetaAuth(auth.getSupabaseAccessToken, "/api/imports", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ walletId: added.id }),
         });
+        if (!importResponse.ok) throw new Error("Your wallet was added, but its import could not start. Please retry from the dashboard.");
+      }
+      window.dispatchEvent(new Event("moneta:finance-updated"));
       setNotice(
         "Wallet added. Its first import is queued and will continue in the background.",
       );
@@ -902,6 +906,7 @@ export default function WorkspaceDetail({
               </p>
             )}
 
+            {wallets.length > 0 && <IntelligencePanel workspaceId={workspaceId} mode={workspace.type} />}
             <section className="organization-profile">
               <h2>Workspace settings</h2>
               {canManageWorkspace ? (

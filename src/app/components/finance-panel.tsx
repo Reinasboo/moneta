@@ -45,8 +45,12 @@ export default function FinancePanel({
       }
     }
     void load();
+    const interval = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 10000);
+    window.addEventListener("moneta:finance-updated", load);
     return () => {
       active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("moneta:finance-updated", load);
     };
   }, [workspaceId, version, auth.getSupabaseAccessToken]);
   const money = (value: string | null) => {
@@ -106,6 +110,7 @@ export default function FinancePanel({
       if (!r.ok) throw new Error();
       setReviewId("");
       setReason("");
+      window.dispatchEvent(new Event("moneta:finance-updated"));
       setVersion((v) => v + 1);
     } catch {
       setError(
