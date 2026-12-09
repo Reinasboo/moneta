@@ -7,6 +7,7 @@ import WorkspacePage, { type WalletSummary } from "./workspace-page";
 import {
   navigationFor,
   pageHref,
+  pageLabel,
   pageDescriptions,
   type WorkspaceMode,
 } from "@/lib/navigation";
@@ -531,7 +532,7 @@ export default function Dashboard({
                 aria-current={activePage === item.name ? "page" : undefined}
               >
                 <Icon name={item.icon} size={19} />
-                <span>{item.name}</span>
+                <span>{pageLabel(item.name)}</span>
               </Link>
             ))}
         </nav>
@@ -598,7 +599,7 @@ export default function Dashboard({
                 (mode === "business" ? "Business" : "Personal")}
             </span>
             <span className="crumb-slash">/</span>
-            <strong>{activePage}</strong>
+            <strong>{pageLabel(activePage)}</strong>
           </div>
           <div className="topbar-actions">
             {needsMarketData && (
@@ -666,11 +667,11 @@ export default function Dashboard({
                   </>
                 ) : marketPage ? (
                   <>
-                    {activePage}
+                    {pageLabel(activePage)}
                     <span className="heading-dot">.</span>
                   </>
                 ) : (
-                  activePage
+                  pageLabel(activePage)
                 )}
               </h1>
               <p className="welcome-subtitle">
@@ -692,13 +693,16 @@ export default function Dashboard({
             )}
           </div>
 
-          {marketPage ? (
+          {activePage === "Research" ? (
+            <ResearchWorkbench />
+          ) : marketPage ? (
             <section
               className="market-explorer"
               aria-label="Cryptocurrency markets"
             >
               <MarketBrief />
-              <details className="money-details"><summary>Advanced research tools</summary><ResearchWorkbench /></details>
+              <div className="product-next"><span>Need to check another asset or data source?</span><Link href={`/${mode}/research`}>Open research tools →</Link></div>
+              <details className="money-details"><summary>Wider market prices and charts</summary>
               {reportingCurrency !== "USD" && fxRate.status === "error" && (
                 <p className="market-context-unavailable" role="status">
                   Local-currency values are unavailable: {fxRate.error}
@@ -997,6 +1001,7 @@ export default function Dashboard({
                     : "Waiting for data"}
                 </span>
               </div>
+              </details>
             </section>
           ) : activePage === "Overview" ? (
             <>

@@ -135,6 +135,27 @@ export async function GET(request: Request) {
       ),
     ]);
     const initialTradeRows = tradeRows(trades);
+    let remainingCursor = nextCursor(trades);
+    const seenCursors = new Set<string>();
+    // Establish a useful starting sample instead of making every reader load it.
+    // Keep the request bounded; deeper history remains cursor-paginated.
+    for (let page = 1; page < 4 && remainingCursor; page += 1) {
+      if (seenCursors.has(remainingCursor)) break;
+      seenCursors.add(remainingCursor);
+      try {
+        const older = await getPlatformCapability("token-trades", {
+          network: "solana", address: token,
+          perPage: participantOutcomeTradeLimit, cursor: remainingCursor,
+        });
+        const rows = tradeRows(older);
+        if (!rows.length) { remainingCursor = null; break; }
+        initialTradeRows.push(...rows);
+        remainingCursor = nextCursor(older);
+      } catch {
+        // Preserve the successful sample and cursor so the reader can retry.
+        break;
+      }
+    }
     const observedAt = new Date().toISOString();
     const data = participantOutcomeDatasetFromProvider(
       pool,
@@ -154,7 +175,7 @@ export async function GET(request: Request) {
         data,
         rawTradeRows: initialTradeRows,
         rawCandleRows: candleRows,
-        nextCursor: nextCursor(trades),
+        nextCursor: remainingCursor,
         source: "CoinGecko Onchain",
         methodology: "token-sample-fifo-v3",
       },

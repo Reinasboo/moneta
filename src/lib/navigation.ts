@@ -33,6 +33,7 @@ export const businessNavigation: NavigationItem[] = [
   { name: "Transactions", slug: "transactions", icon: "activity" },
   { name: "Reconciliation", slug: "reconciliation", icon: "reconcile" },
   { name: "Market intelligence", slug: "markets", icon: "globe" },
+  { name: "Research", slug: "research", icon: "search" },
   { name: "Investigations", slug: "investigations", icon: "search" },
   { name: "AI finance", slug: "assistant", icon: "message" },
   { name: "Reports", slug: "reports", icon: "file" },
@@ -45,13 +46,27 @@ export function navigationFor(mode: WorkspaceMode) {
   return mode === "business" ? businessNavigation : personalNavigation;
 }
 
+// Keep route identities stable while using one product vocabulary in both modes.
+export function pageLabel(name: string) {
+  return ({
+    Markets: "Market explorer",
+    "Market intelligence": "Market explorer",
+    Research: "Research tools",
+    "AI finance": "Ask Moneta",
+    "My wallets": "Wallets",
+    "Wallet directory": "Wallets",
+    Transactions: "Activity",
+    "Organisation settings": "Settings",
+  } as Record<string, string>)[name] ?? name;
+}
+
 export function pageHref(mode: WorkspaceMode, name: string) {
   const item = navigationFor(mode).find((item) => item.name === name);
   return `/${mode}/${item?.slug ?? (name === "Markets" ? "markets" : "overview")}`;
 }
 
 export const pageDescriptions: Record<string, string> = {
-  Overview: "Your balances, wallets, and the latest market prices.",
+  Overview: "Your money at a glance, with a clear next step.",
   "My wallets": "Name your wallets and keep them together.",
   "Wallet directory":
     "Keep track of your organisation’s wallets and what they’re used for.",
@@ -60,9 +75,9 @@ export const pageDescriptions: Record<string, string> = {
     "Review money coming in, going out, and moving between wallets.",
   Portfolio: "See what you own and how it’s doing.",
   Treasury: "See what your organisation holds and where it’s kept.",
-  Markets: "Look up a coin, check its price, and see how it’s changed.",
-  Research: "Find a coin and take a closer look at its price history.",
-  "Market intelligence": "Follow the markets that matter to your treasury.",
+  Markets: "Explore the activity behind Solana market moves.",
+  Research: "Look up assets, compare markets, and check the source data.",
+  "Market intelligence": "Explore the activity behind Solana market moves.",
   "Ask Moneta": "Ask a question about your wallets or the market.",
   "AI finance": "Ask a question about your organisation’s money.",
   Reports: "Download records and review your finances.",

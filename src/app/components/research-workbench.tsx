@@ -90,7 +90,7 @@ export default function ResearchWorkbench() {
   );
   const columns = [
     ...new Set(rows.flatMap((row) => Object.keys(row.values))),
-  ].slice(0, 8);
+  ].filter(key => rows.some(row => row.values[key] !== null && row.values[key] !== undefined && row.values[key] !== "")).slice(0, 8);
   return (
     <section className={`data-panel ${styles.panel}`}>
       <LivePrice />

@@ -1028,8 +1028,8 @@ export default function ParticipantOutcomes() {
                     onClick={() => chooseCohort(summary.cohort)}
                   >
                     <span>{cohortLabel(summary.cohort)}</span>
-                    <span className={styles.cardLabel}>Median sample outcome</span>
-                    <strong>{cohortOutcomeLabel(summary)}</strong>
+                    <span className={styles.cardLabel}>{summary.medianOutcomeUsd === null ? "Addresses in this group" : "Median sample outcome"}</span>
+                    <strong>{summary.medianOutcomeUsd === null ? summary.participantCount : cohortOutcomeLabel(summary)}</strong>
                     <small>
                       Enough history for {summary.knownOutcomeCount} of{" "}
                       {summary.participantCount} addresses
@@ -1060,7 +1060,7 @@ export default function ParticipantOutcomes() {
                     Enough history to calculate results for {selectedCohort.knownOutcomeCount}
                   </small>
                 </div>
-                <div className={styles.metric}>
+                {selectedCohort.medianOutcomeUsd !== null && <div className={styles.metric}>
                   <span>Middle result in this sample</span>
                   <strong>{cohortOutcomeLabel(selectedCohort)}</strong>
                   <small>
@@ -1068,7 +1068,7 @@ export default function ParticipantOutcomes() {
                     {selectedCohort.participantCount} addresses have enough
                     history to calculate a result.
                   </small>
-                </div>
+                </div>}
                 <div className={styles.metric}>
                   <span>Gain or loss on matched sales</span>
                   <strong>{formatUsd(selectedCohort.matchedRealizedPnlUsd)}</strong>
@@ -1093,7 +1093,7 @@ export default function ParticipantOutcomes() {
                     cash proceeds or profit.
                   </small>
                 </div>
-                <div className={styles.metric}>
+                {selectedCohort.topDecileGainShare !== null && <div className={styles.metric}>
                   <span>Top 10% share of positive matched realized gains</span>
                   <strong>
                     {selectedCohort.topDecileGainShare === null
@@ -1105,7 +1105,7 @@ export default function ParticipantOutcomes() {
                       : `${(selectedCohort.topDecileGainShare * 100).toFixed(1)}%`}
                   </strong>
                   <small>Share of positive matched realized gains in this group.</small>
-                </div>
+                </div>}
               </div>
 
               <section className="intelligence-block" aria-label="Token origin tracing">
@@ -1526,7 +1526,7 @@ export default function ParticipantOutcomes() {
                           <td>
                             {positionLabel(participant)}
                           </td>
-                          <td>{outcomeLabel(participant)}</td>
+                          <td>{participant.outcomeUsd !== null ? outcomeLabel(participant) : <button type="button" onClick={() => setSelectedAddress(participant.address)}>Review trades →</button>}</td>
                         </tr>
                       ))}
                       {filteredParticipants.length === 0 && (
@@ -1561,6 +1561,7 @@ export default function ParticipantOutcomes() {
                       View public address
                     </a>
                   </header>
+                  {selectedParticipant.outcomeUsd === null && <p className={styles.scopeNote}>{outcomeLabel(selectedParticipant)}</p>}
                   <div className={styles.calculationGrid}>
                     <div>
                       <span>Reported USD buy volume</span>
@@ -1586,15 +1587,10 @@ export default function ParticipantOutcomes() {
                         {formatUsd(selectedParticipant.openCostBasisUsd)}
                       </strong>
                     </div>
-                    <div>
+                    {selectedParticipant.markValueUsd !== null && <div>
                       <span>Estimated value of remaining tokens</span>
-                      <strong>
-                        {formatUsd(
-                          selectedParticipant.markValueUsd,
-                          "No price available at this time",
-                        )}
-                      </strong>
-                    </div>
+                      {selectedParticipant.markValueUsd !== null && <strong>{formatUsd(selectedParticipant.markValueUsd)}</strong>}
+                    </div>}
                     <div>
                       <span>Tokens sold with purchase cost missing</span>
                       <strong>

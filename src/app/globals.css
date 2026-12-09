@@ -2,19 +2,21 @@
 
 :root {
   color-scheme: dark;
-  --ink: #eeeae3;
-  --muted: #aaa59d;
-  --faint: #77736e;
-  --surface: #111111;
-  --surface-raised: #191918;
-  --surface-soft: #20201e;
-  --line: #2c2b28;
-  --gold: #cfb78b;
-  --green: #91bca0;
+  --ink: #eef2f0;
+  --muted: #a4afb3;
+  --faint: #85908b;
+  --surface: #101314;
+  --surface-raised: #141719;
+  --surface-soft: #1d2421;
+  --line: #2a3033;
+  --gold: #b8e4ce;
+  --green: #a6dfbd;
 }
 * { box-sizing: border-box; }
 html { min-height: 100%; background: var(--surface); }
 body { margin: 0; font-family: var(--font-manrope), sans-serif; font-size: 14px; color: var(--ink); background: var(--surface); -webkit-font-smoothing: antialiased; }
+.product-next { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:20px 0; color:var(--muted); font-size:13px; }
+.product-next a { color:var(--gold); text-underline-offset:4px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 button, a { transition: color .16s, background .16s, border-color .16s; }

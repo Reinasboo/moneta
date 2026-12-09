@@ -10,8 +10,9 @@ The reader selects a trending Solana pool to identify the token under review.
 Moneta then requests:
 
 - the selected pool's identity, base token, and last-trade mark;
-- the provider's newest page of up to 300 trades involving that token across
-  Solana pools;
+- up to four cursor pages of 300 trades involving that token across Solana
+  pools (up to 1,200 initial records); if an older-page request fails, the
+  successful records and retry cursor are retained;
 - up to 100 hourly token OHLCV candles used for time-safe marks and the price
   event comparison.
 

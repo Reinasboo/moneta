@@ -41,7 +41,7 @@ export default function IntelligencePanel({ workspaceId, mode }: { workspaceId: 
   function money(value: number | string | null) {
     if (value === null) return "Not available";
     const converted = convertCurrencyAmount(String(value), fx.status === "ready" ? fx.rate : null);
-    return converted === null ? "Rate unavailable" : formatCurrencyAmount(converted, data?.workspace.base_currency ?? "USD");
+    return converted === null ? formatCurrencyAmount(String(value), "USD") : formatCurrencyAmount(converted, data?.workspace.base_currency ?? "USD");
   }
   async function explain() {
     setAsking(true); setAnswer("");
@@ -68,6 +68,7 @@ export default function IntelligencePanel({ workspaceId, mode }: { workspaceId: 
       <button className="secondary-button" disabled={asking || !data.exposure.length} onClick={() => void explain()}>{asking ? "Taking a look..." : "Explain this to me"}</button>
     </header>
     {error && <p role="status">{error} <button className="text-button" onClick={() => setVersion((v) => v + 1)}>Try again</button></p>}
+    {data.workspace.base_currency !== "USD" && fx.status !== "ready" && <p className="intelligence-footnote">Showing USD while we fetch your {data.workspace.base_currency} exchange rate.</p>}
     {data.imports.failed > 0 && <p role="status">We could not update one of your wallets. <Link href={`/workspaces/${workspaceId}`}>Try importing again</Link></p>}
     {answer && <div className="money-explanation" role="status">{answer}</div>}
     <div className="money-next">
