@@ -84,9 +84,9 @@ export default function WorkspacePage({ page, mode, wallets, workspace, loading,
     try {
       const accessToken = await auth.getSupabaseAccessToken();
       const response = await fetch("/api/ai/chat", { method: "POST", headers: { "Content-Type": "application/json", ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) }, body: JSON.stringify({ workspaceId: workspace?.id ?? null, mode, question, conversationId }) });
-      const payload = await response.json() as { answer?: string; error?: string; model?: string; modelFallback?: boolean; conversationId?: string };
+      const payload = await response.json() as { answer?: string; error?: string; conversationId?: string };
       if (payload.conversationId) setConversationId(payload.conversationId);
-      setAssistantAnswer(response.ok ? `${payload.answer ?? "No answer was returned."}${payload.model ? `\n\nAnswered with ${payload.model}${payload.modelFallback ? " (evidence-only fallback)" : ""}.` : ""}` : payload.error ?? "The assistant could not complete that check.");
+      setAssistantAnswer(response.ok ? payload.answer ?? "No answer was returned." : payload.error ?? "The assistant could not complete that check.");
     } catch { setAssistantAnswer("The assistant is temporarily unavailable. Your question was not used to make any financial change."); }
   }
 

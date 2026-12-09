@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const auth = await authorizeMonetaRequest(request);
   if (!auth.authorized) return NextResponse.json({ error: auth.error }, { status: auth.status, headers: noStore });
   const workspaceId = new URL(request.url).searchParams.get("workspaceId");
-  let query = auth.supabase.from("ai_conversations").select("id,workspace_id,title,model,created_at,updated_at").eq("user_id", auth.userId).order("updated_at", { ascending: false }).limit(50);
+  let query = auth.supabase.from("ai_conversations").select("id,workspace_id,title,created_at,updated_at").eq("user_id", auth.userId).order("updated_at", { ascending: false }).limit(50);
   if (workspaceId) query = query.eq("workspace_id", workspaceId);
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: "Conversations could not be loaded." }, { status: 503, headers: noStore });

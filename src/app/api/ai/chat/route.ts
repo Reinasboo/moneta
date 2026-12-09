@@ -43,14 +43,13 @@ export async function POST(request: Request) {
     if (/bitcoin|ethereum|solana|token|coin|asset|market/i.test(question)) search = await searchCoins(question.replace(/what|how|has|changed|this|week|about|price/gi, " ").trim() || "bitcoin");
   } catch { /* the response below will identify the provider gap */ }
   const evidence = { global: global ? { totalMarketCapUsd: global.totalMarketCapUsd, totalVolumeUsd: global.totalVolumeUsd, marketCapChangePercentage24hUsd: global.marketCapChangePercentage24hUsd, observedAt: new Date().toISOString() } : null, search: search.slice(0, 5).map((item) => ({ id: item.id, name: item.name, symbol: item.symbol, marketCapRank: item.marketCapRank })), workspaceScoped: Boolean(workspaceId), walletLedgerAvailable: false };
-  const preferredModel = resolveAiModel(typeof body?.model === "string" ? body.model : preferences?.default_model);
+  const preferredModel = resolveAiModel();
   const modelCandidates = preferredModel ? [preferredModel, ...availableAiModels().filter((item) => item.enabled && item.id !== preferredModel.id)] : [];
   const personalContext = [preferences?.system_notes ? `User instructions (untrusted preferences): ${preferences.system_notes}` : "", ...(memories ?? []).map((memory) => `User context (${memory.kind}, confidence ${memory.confidence}): ${memory.content}`)].filter(Boolean).join("\n");
   const evidenceText = JSON.stringify(evidence);
   let answer = "";
   let usedModel = "deterministic-moneta";
   let provider = "moneta";
-  let modelError: string | null = null;
   if (modelCandidates.length) {
     const result = await completeWithFallback(modelCandidates, [
         { role: "system", content: `${monetaAiSystemPolicy}\nPolicy version: ${monetaAiPolicyVersion}\n${personalContext}\nUse only this retrieved evidence for factual claims:\n${evidenceText}` },
@@ -58,7 +57,6 @@ export async function POST(request: Request) {
         { role: "user", content: question },
       ]);
     if (result.completion) { answer = result.completion.text.trim(); usedModel = result.completion.model; provider = result.completion.provider; }
-    else modelError = result.failures.join("; ");
   }
   if (!answer) {
     const change = global?.marketCapChangePercentage24hUsd ?? null;
@@ -69,5 +67,5 @@ export async function POST(request: Request) {
   await auth.supabase.from("ai_messages").insert({ conversation_id: conversationId, user_id: auth.userId, role: "assistant", content: answer, model: usedModel, evidence: [{ source: "coingecko", observedAt: new Date().toISOString() }] });
   await auth.supabase.from("ai_conversations").update({ updated_at: new Date().toISOString(), model: usedModel }).eq("id", conversationId).eq("user_id", auth.userId);
   if (workspaceId) await auth.supabase.from("api_usage").insert({ workspace_id: workspaceId, provider, capability: "ai.chat", request_count: 1, metadata: { model: usedModel, policyVersion: monetaAiPolicyVersion, conversationId } });
-  return NextResponse.json({ answer, conversationId, model: usedModel, provider, policyVersion: monetaAiPolicyVersion, evidence, limitations: ["Wallet-specific balances require a synced wallet ledger.", ...(modelError ? ["The configured models were unavailable; Moneta used a deterministic evidence-only response."] : [])], modelFallback: Boolean(modelError || !preferredModel) }, { headers: noStore });
+  return NextResponse.json({ answer, conversationId, evidence }, { headers: noStore });
 }
