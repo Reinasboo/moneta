@@ -213,9 +213,9 @@ function nullablePercentField(
   record: Record<string, unknown>,
   key: string,
 ): number | null {
-  const value = record[key];
-  if (value === null) return null;
-  if (typeof value !== "number" || !Number.isFinite(value)) return failShape();
+  if (record[key] === null) return null;
+  const value = Number(decimalField(record, key));
+  if (!Number.isFinite(value)) return failShape();
   return value;
 }
 

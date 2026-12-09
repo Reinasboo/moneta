@@ -46,13 +46,13 @@ export function reconstructTransfers(
   });
 }
 
-export async function processNextWalletImport() {
-  const { createSupabaseServiceClient } = await import("./supabase/server");
-  const db = createSupabaseServiceClient();
+export async function processNextWalletImport(client?: SupabaseClient) {
+  const db = client ?? (await import("./supabase/server")).createSupabaseServiceClient();
   const { data: jobs, error } = await db.rpc("claim_wallet_import");
   if (error) throw error;
   const job = jobs?.[0];
   if (!job) return { processed: false };
+  let stage = "wallet lookup";
   try {
     const { data: wallet, error: walletError } = await db
       .from("wallets")
@@ -67,6 +67,7 @@ export async function processNextWalletImport() {
         "Wallet network or address is not supported for imports.",
       );
     const balances: WalletBalance[] = [];
+    stage = "balances";
     let balanceMore: boolean | null = true;
     let balancePage = 1;
     while (balancePage <= 5 && balanceMore !== false) {
@@ -136,6 +137,7 @@ export async function processNextWalletImport() {
         },
       });
     if (events.length) {
+      stage = "activity storage";
       const { error: eventError } = await db
         .from("financial_events")
         .upsert(events, {
@@ -176,7 +178,7 @@ export async function processNextWalletImport() {
         },
         { onConflict: "import_id" },
       );
-    if (snapshotError) throw snapshotError;
+    if (snapshotError) { stage = "snapshot storage"; throw snapshotError; }
     const { error: finishError } = await db
       .from("ingestion_jobs")
       .update({ status: "complete", completed_at: observed, error: null })
@@ -192,14 +194,16 @@ export async function processNextWalletImport() {
         metadata: { jobId: job.id, coverage },
       });
     return { processed: true, status: "complete", jobId: job.id };
-  } catch {
+  } catch (cause) {
+    const code = typeof cause === "object" && cause !== null && "code" in cause ? String(cause.code).replace(/[^a-zA-Z0-9_]/g, "").slice(0, 30) : "provider_error";
+    console.error("Wallet import failed", { stage, code });
     const status = job.attempts >= 5 ? "failed" : "queued";
     await db
       .from("ingestion_jobs")
       .update({
         status,
         error:
-          "Wallet import could not complete. It will retry automatically when the provider is available.",
+          `Import stopped during ${stage} (${code}). Retry the import after checking the data connection.`,
         available_at: new Date(
           Date.now() + 60_000 * 2 ** Math.min(job.attempts, 6),
         ).toISOString(),

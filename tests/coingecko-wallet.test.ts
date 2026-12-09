@@ -74,7 +74,7 @@ test("wallet balances preserve precision and normalize nullable provider fields"
               balance: "0.1",
               price_usd: "123.4567890123456789",
               value_usd: "12.34567890123456789",
-              h24_price_change_percentage: null,
+              h24_price_change_percentage: "-12.34",
               total_reserve_in_usd: "500000",
             },
           ],
@@ -88,6 +88,7 @@ test("wallet balances preserve precision and normalize nullable provider fields"
     assert.equal(snapshot.totalValueUsd, "12.34567890123456789");
     assert.equal(snapshot.balances[0].balance, "0.1");
     assert.equal(snapshot.balances[0].coinGeckoCoinId, null);
+    assert.equal(snapshot.balances[0].priceChange24hPercent, -12.34);
     assert.equal(snapshot.hasMore, null);
     assert.equal(requestKey, "wallet-test-secret");
     const url = new URL(requestUrl);
